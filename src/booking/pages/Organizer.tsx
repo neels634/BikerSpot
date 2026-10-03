@@ -1,0 +1,178 @@
+import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { Pencil, Plus, ShieldAlert, Trash2 } from 'lucide-react'
+import { Hero, Modal, Tabs } from '../../components/ui'
+import { useStore } from '../../store'
+import { daysUntil, seatsBooked, seatsLeft } from '../service.ts'
+import { useBookingStore } from '../store.ts'
+import { BookPage, SampleBadge, fmtDay, hueFor, inr } from '../ui.tsx'
+
+type Tab = 'rides' | 'bookings' | 'profile'
+
+export default function OrganizerPage() {
+  const session = useStore((s) => s.session)!
+  const org = useBookingStore((s) => s.organizers.find((o) => o.ownerId === session))
+  return (
+    <BookPage title="Organizer dashboard" sub="Publish and manage your own motorcycle tours"
+      right={org && <Link to="/book-rides/organizer/new" className="btn btn-primary !py-2"><Plus size={15} /> Create a ride</Link>}>
+      <div className="mb-5 flex items-start gap-2 rounded-xl border border-[#e8c97a] bg-[#fbf3de] p-3 text-xs text-[#6b4d0a]">
+        <ShieldAlert size={15} className="mt-0.5 shrink-0" />
+        <span><strong>Prototype foundation.</strong> BikerSpot has no role or approval system yet, so any signed-in account can open an organizer profile here. Ownership is enforced (you can only manage rides you created), but there is no verification. In production, organizer access should require review and a server-side role.</span>
+      </div>
+      {org ? <Dashboard /> : <Setup />}
+    </BookPage>
+  )
+}
+
+function Setup() {
+  const create = useBookingStore((s) => s.createOrganizer)
+  const [name, setName] = useState('')
+  const [description, setDescription] = useState('')
+  const [yearsExperience, setYears] = useState(1)
+  const [base, setBase] = useState('')
+  const [err, setErr] = useState('')
+  return (
+    <form className="card mx-auto max-w-xl space-y-4 p-5" onSubmit={(e) => { e.preventDefault(); const r = create({ name, description, yearsExperience, base }); if (!r.ok) setErr(r.error) }}>
+      <div><h2 className="text-lg font-extrabold">Create your organizer profile</h2><p className="text-xs text-mute">This is how riders will see you on your rides.</p></div>
+      {err && <div role="alert" className="text-sm text-bad">{err}</div>}
+      <label className="block text-xs font-semibold text-mute">Organizer or club name<input className="input mt-1" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} /></label>
+      <label className="block text-xs font-semibold text-mute">About you<textarea className="input mt-1" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={300} /></label>
+      <div className="grid grid-cols-2 gap-3">
+        <label className="block text-xs font-semibold text-mute">Years of experience<input type="number" min={0} max={60} className="input mt-1" value={yearsExperience} onChange={(e) => setYears(Number(e.target.value))} /></label>
+        <label className="block text-xs font-semibold text-mute">Based in<input className="input mt-1" value={base} onChange={(e) => setBase(e.target.value)} /></label>
+      </div>
+      <button className="btn btn-primary w-full">Create organizer profile</button>
+    </form>
+  )
+}
+
+function Dashboard() {
+  const session = useStore((s) => s.session)!
+  const org = useBookingStore((s) => s.organizers.find((o) => o.ownerId === session))!
+  const allCustom = useBookingStore((s) => s.customRides)
+  const rides = useMemo(() => allCustom.filter((r) => r.ownerId === session), [allCustom, session])
+  const bookings = useBookingStore((s) => s.bookings)
+  const setSeats = useBookingStore((s) => s.setSeats)
+  const cancelRide = useBookingStore((s) => s.cancelRide)
+  const update = useBookingStore((s) => s.updateOrganizer)
+  const [tab, setTab] = useState<Tab>('rides')
+  const [confirm, setConfirm] = useState<string | null>(null)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const now = Date.now()
+  const mine = bookings.filter((b) => rides.some((r) => r.id === b.rideId))
+  const active = mine.filter((b) => b.status === 'confirmed')
+  const stats = {
+    rides: rides.filter((r) => r.status === 'active').length,
+    departures: rides.filter((r) => r.status === 'active').flatMap((r) => r.departures).filter((d) => daysUntil(d.date, now) >= 1).length,
+    bookings: active.length,
+    riders: active.reduce((n, b) => n + b.riders.length, 0),
+    revenue: active.reduce((n, b) => n + b.quote.total, 0),
+  }
+  return (
+    <div>
+      <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-5">
+        {([['Active rides', stats.rides], ['Open departures', stats.departures], ['Bookings', stats.bookings], ['Riders booked', stats.riders], ['Mock revenue', inr(stats.revenue)]] as const).map(([k, v]) => (
+          <div key={k} className="card p-3.5"><div className="text-[10px] font-bold uppercase tracking-wider text-mute">{k}</div><div className="mt-1 text-2xl font-extrabold leading-none">{v}</div></div>
+        ))}
+      </div>
+      <Tabs<Tab> value={tab} onChange={setTab} tabs={[{ id: 'rides', label: `My rides (${rides.length})` }, { id: 'bookings', label: `Bookings (${mine.length})` }, { id: 'profile', label: 'Profile' }]} />
+      {msg && <div role="status" className={`mb-3 rounded-lg px-3 py-2 text-sm ${msg.ok ? 'bg-[#e6f5ee] text-[#175f40]' : 'bg-[#fbe9e9] text-bad'}`}>{msg.text}</div>}
+
+      {tab === 'rides' && (rides.length === 0 ? (
+        <div className="card grid place-items-center gap-1 px-6 py-14 text-center"><div className="font-bold">You haven’t published a ride yet</div><p className="max-w-sm text-sm text-mute">Create a ride with an itinerary, departure dates and seat capacity. It appears in Discover straight away.</p><Link to="/book-rides/organizer/new" className="btn btn-primary mt-3"><Plus size={15} /> Create a ride</Link></div>
+      ) : (
+        <div className="space-y-4">
+          {rides.map((r) => (
+            <article key={r.id} className="card overflow-hidden">
+              <div className="flex flex-col sm:flex-row">
+                <Hero hue={hueFor(r)} photo={r.images[0]} className="h-28 sm:h-auto sm:w-44 sm:shrink-0" />
+                <div className="min-w-0 flex-1 p-4">
+                  <div className="flex flex-wrap items-center gap-2"><Link to={`/book-rides/${r.id}`} className="text-base font-extrabold hover:text-accent">{r.title}</Link><span className={`tag ${r.status === 'active' ? 'bg-[#dff3ea] text-[#1c7a52]' : 'bg-[#fbe9e9] text-bad'}`}>{r.status}</span></div>
+                  <div className="text-xs text-mute">{r.from} → {r.destination} · {inr(r.basePrice)} per rider</div>
+                  <div className="mt-3 overflow-x-auto">
+                    <table className="w-full min-w-[420px] text-left text-xs">
+                      <thead className="text-mute"><tr><th className="py-1 font-semibold">Departure</th><th className="font-semibold">Capacity</th><th className="font-semibold">Booked</th><th className="font-semibold">Left</th></tr></thead>
+                      <tbody>
+                        {r.departures.map((d) => (
+                          <tr key={d.id} className="border-t border-line">
+                            <td className="py-1.5">{fmtDay(d.date)}</td>
+                            <td><SeatEditor value={d.seatsTotal} disabled={r.status !== 'active'} onSave={(v) => { const res = setSeats(r.id, d.id, v); setMsg(res.ok ? { ok: true, text: 'Seat capacity updated.' } : { ok: false, text: res.error }) }} /></td>
+                            <td>{seatsBooked(bookings, d.id)}</td><td>{seatsLeft(d, bookings)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Link to={`/book-rides/organizer/${r.id}/edit`} className="btn btn-ghost !py-1.5"><Pencil size={14} /> Edit</Link>
+                    {r.status === 'active' && <button className="btn btn-danger !py-1.5" onClick={() => setConfirm(r.id)}><Trash2 size={14} /> Cancel ride</button>}
+                  </div>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      ))}
+
+      {tab === 'bookings' && (mine.length === 0 ? <div className="card p-10 text-center text-sm text-mute">No bookings on your rides yet.</div> : (
+        <div className="card overflow-x-auto">
+          <table className="w-full min-w-[640px] text-left text-sm">
+            <thead className="bg-surface-2 text-xs text-mute"><tr><th className="p-3 font-semibold">Reference</th><th className="font-semibold">Ride</th><th className="font-semibold">Departure</th><th className="font-semibold">Lead rider</th><th className="font-semibold">Riders</th><th className="font-semibold">Total</th><th className="font-semibold">Status</th></tr></thead>
+            <tbody>
+              {mine.map((b) => {
+                const r = rides.find((x) => x.id === b.rideId)!
+                const d = r.departures.find((x) => x.id === b.departureId)
+                return (
+                  <tr key={b.ref} className="border-t border-line">
+                    <td className="p-3 font-mono text-xs font-bold">{b.ref}</td><td>{r.title}</td><td>{d ? fmtDay(d.date) : '—'}</td>
+                    <td>{b.riders[0].fullName}<div className="text-[11px] text-mute">{b.riders[0].phone}</div></td><td>{b.riders.length}</td><td>{inr(b.quote.total)}</td>
+                    <td><span className={`tag capitalize ${b.status === 'confirmed' ? 'bg-[#dff3ea] text-[#1c7a52]' : 'bg-[#fbe9e9] text-bad'}`}>{b.status}</span></td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      ))}
+
+      {tab === 'profile' && <ProfileEditor org={org} onSave={(p) => { const r = update(p); setMsg(r.ok ? { ok: true, text: 'Profile saved.' } : { ok: false, text: r.error }) }} />}
+
+      {confirm && (
+        <Modal title="Cancel this ride?" onClose={() => setConfirm(null)}>
+          <div className="space-y-3 text-sm">
+            <p>This cancels the ride for everyone. Every confirmed booking is cancelled with a <strong>full (simulated) refund</strong> and its seats released. This can’t be undone.</p>
+            <div className="flex justify-end gap-2"><button className="btn btn-ghost" onClick={() => setConfirm(null)}>Keep ride</button>
+              <button className="btn btn-primary !bg-bad" onClick={() => { const r = cancelRide(confirm); setConfirm(null); setMsg(r.ok ? { ok: true, text: `Ride cancelled. ${r.value} booking${r.value === 1 ? '' : 's'} refunded (mock).` } : { ok: false, text: r.error }) }}>Cancel ride</button></div>
+          </div>
+        </Modal>
+      )}
+      <p className="mt-6 text-xs text-mute"><SampleBadge>Prototype</SampleBadge> Image uploads and bookings are stored in this browser only; revenue figures are simulated.</p>
+    </div>
+  )
+}
+
+function SeatEditor({ value, disabled, onSave }: { value: number; disabled: boolean; onSave: (v: number) => void }) {
+  const [v, setV] = useState(String(value))
+  const dirty = Number(v) !== value
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <input aria-label="Seat capacity" type="number" min={1} max={60} disabled={disabled} className="input !h-7 !w-16 !px-2 !py-0 !text-xs" value={v} onChange={(e) => setV(e.target.value)} />
+      {dirty && <button className="btn btn-primary !px-2.5 !py-0.5 !text-[11px]" onClick={() => onSave(Number(v))}>Save</button>}
+    </span>
+  )
+}
+
+function ProfileEditor({ org, onSave }: { org: { name: string; description: string; yearsExperience: number; base: string }; onSave: (p: { name: string; description: string; yearsExperience: number; base: string }) => void }) {
+  const [p, setP] = useState({ name: org.name, description: org.description, yearsExperience: org.yearsExperience, base: org.base })
+  return (
+    <form className="card max-w-xl space-y-4 p-5" onSubmit={(e) => { e.preventDefault(); onSave(p) }}>
+      <label className="block text-xs font-semibold text-mute">Organizer name<input className="input mt-1" value={p.name} onChange={(e) => setP({ ...p, name: e.target.value })} /></label>
+      <label className="block text-xs font-semibold text-mute">About<textarea className="input mt-1" rows={3} value={p.description} onChange={(e) => setP({ ...p, description: e.target.value })} /></label>
+      <div className="grid grid-cols-2 gap-3">
+        <label className="block text-xs font-semibold text-mute">Years of experience<input type="number" min={0} className="input mt-1" value={p.yearsExperience} onChange={(e) => setP({ ...p, yearsExperience: Number(e.target.value) })} /></label>
+        <label className="block text-xs font-semibold text-mute">Based in<input className="input mt-1" value={p.base} onChange={(e) => setP({ ...p, base: e.target.value })} /></label>
+      </div>
+      <button className="btn btn-primary">Save profile</button>
+    </form>
+  )
+}
