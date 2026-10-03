@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { Bell, Bike, ChevronDown, Compass, Home, ImageIcon, LogOut, PenSquare, Search, Settings, Ticket, User, Users } from 'lucide-react'
+import { Bell, Bike, ChevronDown, Home, ImageIcon, LogOut, PenSquare, Search, Settings, Sparkles, Ticket, User, Users } from 'lucide-react'
 import { Avatar, Modal, Toast, timeAgo } from './ui'
 import { SidebarArt } from './Scene'
 import { useStore } from '../store'
@@ -9,7 +9,7 @@ import { Composer } from './Composer'
 const nav = [
   { to: '/', label: 'Home', icon: Home, end: true },
   { to: '/community', label: 'Community', icon: Users },
-  { to: '/explore', label: 'Explore', icon: Compass },
+  { to: '/explore', label: 'AI Ride Planner', icon: Sparkles },
   { to: '/book-rides', label: 'Book Rides', icon: Ticket },
   { to: '/bikes', label: 'Bikes', icon: Bike },
 ] as const
@@ -19,7 +19,7 @@ const nav2 = [
 ] as const
 
 /** Bikes and Profile use the dark chrome from the design; everything else is light. */
-const isDarkRoute = (p: string) => p === '/bikes' || p === '/profile' || p.startsWith('/u/') || p.startsWith('/book-rides')
+const isDarkRoute = (p: string) => p === '/explore' || p === '/bikes' || p === '/profile' || p.startsWith('/u/') || p.startsWith('/book-rides')
 
 export function Wordmark({ dark, size = 'md' }: { dark?: boolean; size?: 'md' | 'lg' | 'xl' }) {
   const t = size === 'xl' ? 'text-6xl' : size === 'lg' ? 'text-4xl' : 'text-[27px]'
@@ -163,7 +163,7 @@ function MobileNav({ onCompose, dark }: { onCompose: () => void; dark: boolean }
   const items = [...nav, nav2[0]]
   const l = (n: (typeof items)[number]) => (
     <NavLink key={n.to} to={n.to} end={'end' in n} className={({ isActive }) => `flex flex-col items-center gap-0.5 px-1.5 py-2 text-[9px] font-semibold ${isActive ? 'text-accent' : dark ? 'text-white/60' : 'text-mute'}`}>
-      <n.icon size={19} /> {n.label === 'Book Rides' ? 'Book' : n.label}
+      <n.icon size={19} /> {n.label === 'Book Rides' ? 'Book' : n.label === 'AI Ride Planner' ? 'Planner' : n.label}
     </NavLink>
   )
   return (
