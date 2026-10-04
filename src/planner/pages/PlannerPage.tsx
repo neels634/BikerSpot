@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Check, FlaskConical, Loader2, RefreshCw, Sparkles, TriangleAlert } from 'lucide-react'
-import { Modal, Tabs } from '../../components/ui.tsx'
+import { Tabs } from '../../components/ui.tsx'
 import { Scene } from '../../components/Scene.tsx'
 import { useStore } from '../../store.ts'
 import { differences } from '../compare.ts'
@@ -16,10 +16,12 @@ import { defaultPrefs, normalizePrefs, useMySavedPlans, usePlannerStore } from '
 import type { Plan, PlannerErrorCode, PlanSummary, RidePrefs, RideStyle, SavedPlan } from '../types.ts'
 import { Connect } from '../ui/Connect.tsx'
 import { Itinerary } from '../ui/Itinerary.tsx'
+import { Meetup } from '../ui/Meetup.tsx'
 import { AltCards, CompareTable, Highlights, PlanHeader, SafetyNotes } from '../ui/PlanParts.tsx'
 import { PlannerMap } from '../ui/PlannerMap.tsx'
 import { PrefsForm } from '../ui/PrefsForm.tsx'
 import { Refine, type RefineEntry } from '../ui/Refine.tsx'
+import { PostModal } from '../ui/PostModal.tsx'
 import { MetaModal, SavedList } from '../ui/Saved.tsx'
 
 interface Result { plans: Plan[]; selectedId: string; prefs: RidePrefs; notes: string[] }
@@ -40,7 +42,7 @@ export default function PlannerPage() {
   const s = useStore()
   const saved = useMySavedPlans()
   const store = usePlannerStore()
-  const [tab, setTab] = useState<'plan' | 'saved'>('plan')
+  const [tab, setTab] = useState<'plan' | 'meetup' | 'saved'>('plan')
   const [prefs, setPrefs] = useState<RidePrefs>(() => normalizePrefs(store.prefs))
   const [status, setStatus] = useState<Status>('idle')
   const [step, setStep] = useState(0)
@@ -169,6 +171,7 @@ export default function PlannerPage() {
     <div className="space-y-4">
       <nav aria-label="AI Ride Planner sections" className="flex flex-wrap gap-1.5">
         <button onClick={() => setTab('plan')} aria-current={tab === 'plan' ? 'page' : undefined} className={`${pillBase} ${tab === 'plan' ? 'bg-accent text-white' : 'bg-night-2 text-white/75 hover:bg-white/10'}`}>Plan a ride</button>
+        <button onClick={() => setTab('meetup')} aria-current={tab === 'meetup' ? 'page' : undefined} className={`${pillBase} ${tab === 'meetup' ? 'bg-accent text-white' : 'bg-night-2 text-white/75 hover:bg-white/10'}`}>Meet-up <span className="ml-1 rounded bg-white/20 px-1 text-[9px] font-extrabold uppercase tracking-wider">New</span></button>
         <button onClick={() => setTab('saved')} aria-current={tab === 'saved' ? 'page' : undefined} className={`${pillBase} ${tab === 'saved' ? 'bg-accent text-white' : 'bg-night-2 text-white/75 hover:bg-white/10'}`}>Saved routes{savedSuffix}</button>
         <Link to="/explore/passport" className={`${pillBase} bg-night-2 text-white/75 hover:bg-white/10`}>Bike Passport</Link>
       </nav>
@@ -191,7 +194,9 @@ export default function PlannerPage() {
         <span>Prototype planner: routes are built by rules from BikerSpot’s sample Maharashtra data. It uses <strong className="text-white">no AI model and no live routing, traffic or road-condition data</strong>, so distances and times are estimates. Always check conditions before you ride.</span>
       </div>
 
-      {tab === 'saved' ? (
+      {tab === 'meetup' ? (
+        <Meetup onPlanFromSpot={(patch) => { setPrefs({ ...prefs, ...patch }); setTab('plan'); s.say('Meetup spot set as your start — adjust and tap Generate My Ride'); requestAnimationFrame(() => formRef.current?.scrollIntoView({ block: 'start' })) }} />
+      ) : tab === 'saved' ? (
         <div className="rounded-2xl bg-bg p-4 sm:p-5">
           <h2 className="mb-3 text-xl font-extrabold">Saved routes</h2>
           <SavedList
@@ -334,21 +339,6 @@ function Loading({ step }: { step: number }) {
         ))}
       </ul>
     </div>
-  )
-}
-
-function PostModal({ text, routeId, onClose }: { text: string; routeId?: string; onClose: () => void }) {
-  const s = useStore()
-  const [content, setContent] = useState(text)
-  return (
-    <Modal title="Post to Community" onClose={onClose}>
-      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (!content.trim()) return; s.addPost({ content: content.trim(), routeId, type: routeId ? 'route' : 'ride' }); onClose() }}>
-        <p className="text-sm text-mute">This publishes a post to the BikerSpot feed under your name. Edit the text first if you like.</p>
-        <textarea className="input min-h-40" value={content} maxLength={500} onChange={(e) => setContent(e.target.value)} aria-label="Post text" />
-        <div className="flex items-center justify-between text-xs text-mute"><span>{routeId ? 'Linked to the matching curated route.' : 'Planner routes are shared as text.'}</span><span className="tabular-nums">{content.length}/500</span></div>
-        <div className="flex justify-end gap-2"><button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={!content.trim()}>Post</button></div>
-      </form>
-    </Modal>
   )
 }
 

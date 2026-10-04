@@ -3,10 +3,11 @@
 // Production swaps the SVG for MapLibre + licensed tiles; the props here are the only contract the rest of the planner relies on.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Crosshair, Minus, Plus } from 'lucide-react'
-import { OUTLINE, curve, project } from '../../components/RouteMap.tsx'
+import { curve, project } from '../../components/RouteMap.tsx'
 import { destById, destinations } from '../../data/destinations.ts'
 import { traitsOf } from '../catalog.ts'
 import type { PlanPoint, Service } from '../types.ts'
+import { Basemap } from './Basemap.tsx'
 
 interface Props {
   points: PlanPoint[]
@@ -78,7 +79,6 @@ export function PlannerMap({ points, alternatives = [], services, activeId, onSe
   }
   const onUp = () => { suppressClick.current = !!drag.current?.moved; drag.current = null; setTimeout(() => { suppressClick.current = false }, 0) }
 
-  const outline = OUTLINE.map(([lon, lat]) => project(lat, lon).join(',')).join(' ')
   const onRoute = new Set(points.map((p) => p.destId))
   const seen = new Set<string>()
   const legs = pts.slice(0, -1).map((a, i) => {
@@ -109,16 +109,7 @@ export function PlannerMap({ points, alternatives = [], services, activeId, onSe
         onPointerUp={onUp}
         onPointerCancel={onUp}
       >
-        <defs>
-          <pattern id="pm-grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#7a6a50" strokeOpacity=".08" /></pattern>
-          <linearGradient id="pm-sea" x1="0" x2="1"><stop offset="0" stopColor="#cfe0e8" /><stop offset="1" stopColor="#e9eff1" /></linearGradient>
-        </defs>
-        <rect x="-3000" y="-3000" width="7000" height="7000" fill="#e9eff1" />
-        <rect x="-3000" y="-3000" width="3200" height="7000" fill="url(#pm-sea)" />
-        <rect x="-3000" y="-3000" width="7000" height="7000" fill="url(#pm-grid)" />
-        <polygon points={outline} fill="#f6f1e6" stroke="#cbbd9f" strokeWidth={2 * u} strokeLinejoin="round" />
-        <path d={`M${project(20.2, 73.5).join(',')} C ${project(19, 73.4).join(' ')}, ${project(17.5, 73.6).join(' ')}, ${project(15.9, 74.0).join(' ')}`} stroke="#8a7a5c" strokeOpacity=".14" strokeWidth={16 * u} fill="none" strokeLinecap="round" />
-        <text x={project(17.8, 72.55)[0]} y={project(17.8, 72.55)[1]} fill="#5b8fa8" fillOpacity=".8" fontSize={14 * u} letterSpacing="3" transform={`rotate(-90 ${project(17.8, 72.55)[0]} ${project(17.8, 72.55)[1]})`}>ARABIAN SEA</text>
+        <Basemap u={u} />
 
         {/* other known places: context, and tap-to-add */}
         {destinations.filter((d) => !onRoute.has(d.id)).map((d) => {

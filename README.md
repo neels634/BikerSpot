@@ -62,10 +62,11 @@ src/planner/
   engine.ts       rule-based route generation, itinerary summary (days, ETAs, fuel/food advice, warnings) and edit helpers
   refine.ts       plain-language instruction -> preference changes
   provider.ts     PlannerProvider seam; the prototype provider wraps engine.ts (swap in a server-backed AI provider here)
+  meetup.ts       Meet-in-the-Middle solver: fair meetup spot, per-rider departure times, simulated-disruption replanning
   compare.ts      share.ts  format.ts   pure helpers
   store.ts        separate persisted zustand store (last preferences, saved routes)
   ui/ pages/      PlannerPage, PrefsForm, PlannerMap, Itinerary, Refine, Connect (Book Rides / Passport / curated routes), Saved
-  engine.test.ts  node:test suite (run with npm test)
+  engine.test.ts  meetup.test.ts   node:test suites (run with npm test)
 ```
 
 **What is real and what is simulated**
@@ -74,3 +75,7 @@ src/planner/
 - Distances/durations use the sample route library where it has the pair, otherwise a labelled estimate. Fuel and food suggestions are town-level advice, not venue data.
 - Saved routes live in `localStorage` (key `bikerspot-planner-v1`) and are not synced across devices.
 - No environment variables or API keys are needed. To add a real AI provider, implement `PlannerProvider` on a server (keys stay server-side), validate its output with `validatePlan`, and replace leg numbers with a routing API.
+
+**Meet-up tab (Meet-in-the-Middle).** Riders starting in different places get one fair meetup spot plus a timed departure for each rider so everyone arrives together.
+The solver scores spots on the longest and most uneven ride, bike range, experience and wanted features. A "simulate a disruption" panel (rider late / spot closed / heavy rain on ghats)
+produces up to two proposals that the lead rider must approve before the plan changes. Disruptions are **simulated**; in production they would come from live weather and road-closure data.
