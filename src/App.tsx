@@ -4,7 +4,8 @@ import { NotificationsPage, ProtectedLayout } from './components/Layout'
 import { Login, Register } from './pages/Auth'
 import HomePage from './pages/Home'
 import CommunityPage from './pages/Community'
-import ExplorePage, { PassportPage, RouteDetail } from './pages/Explore'
+import PlannerPage from './planner/pages/PlannerPage'
+import { PassportPage, RouteDetail } from './pages/Explore'
 import SettingsPage from './pages/Settings'
 import BikesPage, { BikeDetail, ComparePage } from './pages/Bikes'
 import ProfilePage, { RiderProfile } from './pages/Profile'
@@ -27,7 +28,7 @@ export default function App() {
         <Route path="/" element={<HomePage />} />
         <Route path="/community" element={<CommunityPage />} />
         <Route path="/community/:id" element={<CommunityPage />} />
-        <Route path="/explore" element={<ExplorePage />} />
+        <Route path="/explore" element={<PlannerPage />} />
         <Route path="/explore/passport" element={<PassportPage />} />
         <Route path="/explore/:id" element={<RouteDetail />} />
         <Route path="/book-rides" element={<DiscoverPage />} />

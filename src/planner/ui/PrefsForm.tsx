@@ -1,0 +1,217 @@
+import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { Check, Crosshair, MapPin, RotateCcw, Sparkles, TriangleAlert, User } from 'lucide-react'
+import { bikes } from '../../data/bikes.ts'
+import { destinations } from '../../data/destinations.ts'
+import { useStore } from '../../store.ts'
+import { useAllRides } from '../../booking/store.ts'
+import { BIKE_CATEGORY_TO_CLASS, BIKE_CLASSES, DEST_EXAMPLES, DEST_MODES, DISTANCES, DURATIONS, EXPERIENCE, GROUPS, INTERESTS, ROAD_PREFS, bikeClassLabel, interestLabel } from '../catalog.ts'
+import { nearestDest, resolvePlace } from '../geo.ts'
+import type { InterestId, RidePrefs, RoadPrefId } from '../types.ts'
+import { Chip, Label, Section, Seg, darkInput } from './kit.tsx'
+
+const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v])
+
+function summaries(p: RidePrefs) {
+  const dist = p.distance === 'custom' ? `~${p.customKm} km` : DISTANCES.find((d) => d.id === p.distance)?.label
+  const dur = p.duration === 'custom' ? `${p.customDays} day${p.customDays === 1 ? '' : 's'}` : DURATIONS.find((d) => d.id === p.duration)?.label
+  const mode = DEST_MODES.find((m) => m.id === p.destMode)?.label
+  return {
+    route: `${p.startText || '—'} · ${p.destMode === 'specific' ? `to ${p.destText || '—'}` : mode}${p.destMode === 'loop' ? '' : p.tripType === 'round' ? ' · round trip' : ' · one-way'}`,
+    when: `${dist} · ${dur}`,
+    style: `${p.interests.length} interest${p.interests.length === 1 ? '' : 's'} · ${p.roads.length} road preference${p.roads.length === 1 ? '' : 's'}${p.must.length + (p.breakfast ? 1 : 0) ? ` · ${p.must.length + (p.breakfast ? 1 : 0)} refinement${p.must.length + (p.breakfast ? 1 : 0) === 1 ? '' : 's'}` : ''}`,
+    rider: `${EXPERIENCE.find((e) => e.id === p.experience)?.label} · ${bikeClassLabel(p.bikeClass)} · ${GROUPS.find((g) => g.id === p.group)?.label}`,
+  }
+}
+
+export function PrefsForm({ prefs, onChange, onGenerate, onReset, busy }: { prefs: RidePrefs; onChange: (p: RidePrefs) => void; onGenerate: () => void; onReset: () => void; busy: boolean }) {
+  const s = useStore()
+  const rides = useAllRides()
+  const [open, setOpen] = useState<Record<number, boolean>>({ 1: true, 2: true })
+  const [locNote, setLocNote] = useState('')
+  const [locBusy, setLocBusy] = useState(false)
+  const set = (patch: Partial<RidePrefs>) => onChange({ ...prefs, ...patch })
+  const sum = summaries(prefs)
+  const startOk = resolvePlace(prefs.startText)
+  const destOk = prefs.destText.trim() ? resolvePlace(prefs.destText) : null
+  const garage = useMemo(() => s.garage.filter((g) => g.status !== 'dream').map((g) => ({ g, bike: bikes.find((b) => b.id === g.bikeId) })).filter((x) => x.bike), [s.garage])
+  const profileHome = resolvePlace(s.profile.location)
+  const tours = rides.filter((r) => r.status === 'active').length
+
+  const useMyLocation = () => {
+    if (!('geolocation' in navigator)) { s.say('Your browser can’t share a location — type a starting point instead'); return }
+    setLocBusy(true)
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const n = nearestDest(pos.coords.latitude, pos.coords.longitude)
+        set({ startText: n.dest.name })
+        setLocNote(n.km <= 3 ? `Using ${n.dest.name}.` : `Nearest place the prototype knows is ${n.dest.name} (~${n.km} km from you).`)
+        setLocBusy(false)
+      },
+      () => { setLocNote('Location permission wasn’t granted — no problem, just type or pick a starting point.'); setLocBusy(false) },
+      { timeout: 8000 },
+    )
+  }
+
+  const bikeValue = prefs.garageId ? `g:${prefs.garageId}` : `c:${prefs.bikeClass}`
+  const pickBike = (v: string) => {
+    if (v.startsWith('g:')) {
+      const entry = garage.find((x) => x.g.id === v.slice(2))
+      if (entry) set({ garageId: entry.g.id, bikeClass: BIKE_CATEGORY_TO_CLASS[entry.bike!.category] ?? 'adventure' })
+    } else set({ garageId: '', bikeClass: v.slice(2) as RidePrefs['bikeClass'] })
+  }
+  const picked = garage.find((x) => x.g.id === prefs.garageId)
+  const toggleSec = (n: number) => setOpen({ ...open, [n]: !open[n] })
+  const tripLocked = prefs.destMode === 'loop'
+
+  return (
+    <form
+      className="space-y-3 rounded-2xl border border-white/10 bg-night-2 p-4 text-white sm:p-5"
+      onSubmit={(e) => { e.preventDefault(); onGenerate() }}
+      aria-label="Ride preferences"
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-lg font-extrabold">Set your ride preferences</h2>
+        <button type="button" onClick={onReset} className="flex items-center gap-1.5 text-xs font-medium text-white/60 hover:text-white"><RotateCcw size={13} /> Reset</button>
+      </div>
+
+      <Section n={1} title="Where are you riding?" summary={sum.route} open={!!open[1]} onToggle={() => toggleSec(1)}>
+        <div>
+          <Label hint="Current location, a city, a specific point or any custom place">Starting location</Label>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <div className="relative flex-1">
+              <MapPin size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-white/50" />
+              <input className={`${darkInput} !pl-9`} list="planner-places" value={prefs.startText} onChange={(e) => set({ startText: e.target.value })} placeholder="e.g. Pune, Kothrud, Mumbai…" aria-label="Starting location" autoComplete="off" />
+            </div>
+            <button type="button" onClick={useMyLocation} disabled={locBusy} className="btn !border !border-white/10 !bg-night !text-white hover:!bg-white/5"><Crosshair size={15} /> {locBusy ? 'Locating…' : 'Use my location'}</button>
+            {profileHome?.kind === 'place' && profileHome.dest.name !== prefs.startText && (
+              <button type="button" onClick={() => set({ startText: profileHome.dest.name })} className="btn !border !border-white/10 !bg-night !text-white hover:!bg-white/5"><User size={15} /> {profileHome.dest.name} (profile)</button>
+            )}
+          </div>
+          <datalist id="planner-places">{destinations.map((d) => <option key={d.id} value={d.name} />)}</datalist>
+          <p className="mt-1.5 flex items-center gap-1.5 text-xs" role="status">
+            {startOk?.kind === 'place' ? <><Check size={13} className="text-good" /> <span className="text-white/70">Recognised: {startOk.dest.name}, {startOk.dest.region}</span></>
+              : <><TriangleAlert size={13} className="text-warn" /> <span className="text-white/70">Not in the prototype’s place list yet — pick a suggestion as you type. Using your location is optional; nothing is requested unless you tap the button.</span></>}
+          </p>
+          {locNote && <p className="mt-1 text-xs text-white/60">{locNote}</p>}
+        </div>
+
+        <div>
+          <Label>Destination preference</Label>
+          <Seg label="Destination preference" value={prefs.destMode} onChange={(v) => set({ destMode: v, tripType: v === 'loop' ? 'round' : v === 'open' ? 'oneway' : prefs.tripType })} options={DEST_MODES} />
+        </div>
+
+        {prefs.destMode === 'specific' && (
+          <div>
+            <Label hint="A place or an area such as “Konkan”">Destination</Label>
+            <input className={darkInput} list="planner-places" value={prefs.destText} onChange={(e) => set({ destText: e.target.value })} placeholder="e.g. Lonavala" aria-label="Destination" autoComplete="off" />
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <span className="text-xs text-white/50">Try:</span>
+              {DEST_EXAMPLES.map((d) => <Chip key={d} on={prefs.destText === d} onClick={() => set({ destText: d })}>{d}</Chip>)}
+            </div>
+            {prefs.destText.trim() && !destOk && <p className="mt-1.5 flex items-center gap-1.5 text-xs text-white/70"><TriangleAlert size={13} className="text-warn" /> Not in the prototype’s place list yet.</p>}
+            {destOk?.kind === 'area' && <p className="mt-1.5 text-xs text-white/60">“{prefs.destText}” is an area — the planner will choose destinations along the {destOk.label}.</p>}
+          </div>
+        )}
+
+        <div>
+          <Label hint={tripLocked ? 'Circular rides always end where they start' : 'Distance limits below apply to the whole ride'}>Trip type</Label>
+          <div className="flex gap-2">
+            <Chip on={prefs.tripType === 'oneway'} disabled={tripLocked} onClick={() => set({ tripType: 'oneway' })}>One-way</Chip>
+            <Chip on={prefs.tripType === 'round'} disabled={tripLocked} onClick={() => set({ tripType: 'round' })}>Round trip</Chip>
+          </div>
+        </div>
+      </Section>
+
+      <Section n={2} title="How far and how long?" summary={sum.when} open={!!open[2]} onToggle={() => toggleSec(2)}>
+        <div>
+          <Label hint={prefs.tripType === 'round' || prefs.destMode === 'loop' ? 'total distance, out and back' : 'one-way distance'}>Ride distance</Label>
+          <div className="flex flex-wrap gap-2">
+            {DISTANCES.map((d) => <Chip key={d.id} on={prefs.distance === d.id} onClick={() => set({ distance: d.id })}>{d.label}</Chip>)}
+          </div>
+          {prefs.distance === 'custom' && (
+            <label className="mt-3 flex items-center gap-2 text-sm text-white/80">About
+              <input type="number" min={10} max={2000} step={10} className={`${darkInput} !w-28`} value={prefs.customKm} onChange={(e) => set({ customKm: Number(e.target.value) })} aria-label="Custom distance in kilometres" /> km
+            </label>
+          )}
+        </div>
+        <div>
+          <Label>Ride duration</Label>
+          <div className="flex flex-wrap gap-2">
+            {DURATIONS.map((d) => <Chip key={d.id} on={prefs.duration === d.id} onClick={() => set({ duration: d.id })}>{d.label}</Chip>)}
+          </div>
+          {prefs.duration === 'custom' && (
+            <label className="mt-3 flex items-center gap-2 text-sm text-white/80">
+              <input type="number" min={1} max={14} className={`${darkInput} !w-24`} value={prefs.customDays} onChange={(e) => set({ customDays: Number(e.target.value) })} aria-label="Custom duration in days" /> day(s)
+            </label>
+          )}
+        </div>
+      </Section>
+
+      <Section n={3} title="What do you want from the ride?" summary={sum.style} open={!!open[3]} onToggle={() => toggleSec(3)}>
+        <div>
+          <Label hint="choose as many as you like">Riding preferences</Label>
+          <div className="flex flex-wrap gap-2">
+            {INTERESTS.map((i) => <Chip key={i.id} on={prefs.interests.includes(i.id)} onClick={() => set({ interests: toggle<InterestId>(prefs.interests, i.id) })}>{i.label}</Chip>)}
+          </div>
+        </div>
+        <div>
+          <Label hint="preferences, not guarantees">Road preferences</Label>
+          <div className="flex flex-wrap gap-2">
+            {ROAD_PREFS.map((r) => <Chip key={r.id} on={prefs.roads.includes(r.id)} onClick={() => set({ roads: toggle<RoadPrefId>(prefs.roads, r.id) })}>{r.label}</Chip>)}
+          </div>
+          <p className="mt-2 text-xs text-white/50">The prototype has no live traffic, toll or road-surface data. These choices steer the planner’s road-type scoring; they don’t promise smooth roads or light traffic on the day.</p>
+        </div>
+      </Section>
+
+      <Section n={4} title="About you and your bike" summary={sum.rider} open={!!open[4]} onToggle={() => toggleSec(4)}>
+        <div>
+          <Label hint="shapes daily riding hours and difficulty warnings">Riding experience</Label>
+          <Seg label="Riding experience" value={prefs.experience} onChange={(v) => set({ experience: v })} options={EXPERIENCE.map((e) => ({ id: e.id, label: e.label, hint: e.hint }))} />
+        </div>
+        <div>
+          <Label hint="tailors terrain and fuel-range advice">Motorcycle</Label>
+          <select className={darkInput} value={bikeValue} onChange={(e) => pickBike(e.target.value)} aria-label="Motorcycle">
+            {garage.length > 0 && (
+              <optgroup label="My garage">
+                {garage.map(({ g, bike }) => <option key={g.id} value={`g:${g.id}`}>{bike!.brand} {bike!.model}{g.nickname ? ` (${g.nickname})` : ''}</option>)}
+              </optgroup>
+            )}
+            <optgroup label="Choose a category">
+              {BIKE_CLASSES.map((b) => <option key={b.id} value={`c:${b.id}`}>{b.label}</option>)}
+            </optgroup>
+          </select>
+          {picked && <p className="mt-1.5 text-xs text-white/55">From your garage — treated as a {bikeClassLabel(prefs.bikeClass).toLowerCase()} for terrain and range advice. <Link to="/bikes" className="text-accent-2 hover:underline">Manage garage</Link></p>}
+        </div>
+        <div>
+          <Label>Who’s riding?</Label>
+          <div className="flex flex-wrap gap-2">
+            {GROUPS.map((g) => <Chip key={g.id} on={prefs.group === g.id} onClick={() => set({ group: g.id })}>{g.label}</Chip>)}
+          </div>
+          {prefs.group === 'organized' && (
+            <p className="mt-2 rounded-lg border border-white/10 bg-night px-3 py-2 text-xs text-white/70">
+              Organized rides are booked in Book Rides. <Link to="/book-rides" className="font-semibold text-accent-2 hover:underline">Browse {tours} available rides →</Link> You can still plan your own route here — matching tours show up next to your results.
+            </p>
+          )}
+        </div>
+      </Section>
+
+      {(prefs.must.length > 0 || prefs.breakfast) && (
+        <div>
+          <Label hint="added with Refine — tap to remove">Active refinements</Label>
+          <div className="flex flex-wrap gap-2">
+            {prefs.must.map((t) => <Chip key={t} on onClick={() => set({ must: prefs.must.filter((x) => x !== t) })}>Must include: {interestLabel(t).toLowerCase()} ✕</Chip>)}
+            {prefs.breakfast && <Chip on onClick={() => set({ breakfast: false })}>Breakfast stop ✕</Chip>}
+          </div>
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center gap-3 pt-1">
+        <button className="btn btn-primary !h-12 !px-7 !text-[15px] shadow-lg shadow-accent/20" disabled={busy}>
+          <Sparkles size={17} /> {busy ? 'Planning…' : 'Generate My Ride'}
+        </button>
+        <p className="text-xs text-white/55">Rule-based prototype planner · no account data leaves this device</p>
+      </div>
+    </form>
+  )
+}
