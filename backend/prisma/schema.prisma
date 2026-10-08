@@ -1,0 +1,112 @@
+// BikerSpot data model. Tables use snake_case names; fields are camelCase in TypeScript.
+// Every change goes through a migration (`npm run migrate:dev`), never manual edits.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  DELETED
+}
+
+/// Coarse role; fine-grained permissions are derived from it server-side (never trusted from the client).
+enum UserRole {
+  USER
+  MODERATOR
+  ADMIN
+}
+
+enum AuditAction {
+  REGISTER
+  LOGIN
+  LOGIN_FAILED
+  ACCOUNT_LOCKED
+  LOGOUT
+  LOGOUT_ALL
+  SESSION_REFRESHED
+  PASSWORD_CHANGED
+  USER_SUSPENDED
+  POST_DELETED
+  REPORT_RESOLVED
+  ADMIN_ACTION
+}
+
+/// Core identity. Username/password only (no email login).
+model User {
+  id           String     @id @default(uuid()) @db.Uuid
+  /// Stored normalised (lower-case); uniqueness is therefore case-insensitive.
+  username     String     @unique @db.VarChar(30)
+  passwordHash String     @map("password_hash")
+  status       UserStatus @default(ACTIVE)
+  role         UserRole   @default(USER)
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  lastLoginAt  DateTime?  @map("last_login_at") @db.Timestamptz(3)
+
+  sessions  Session[]
+  auditLogs AuditLog[]
+
+  @@map("users")
+}
+
+/// Server-side session. The browser holds a random token in an HttpOnly cookie;
+/// only its HMAC-SHA256 is stored here, so a database leak cannot be replayed as a login.
+model Session {
+  id            String    @id @default(uuid()) @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  tokenHash     String    @unique @map("token_hash") @db.Char(64)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastUsedAt    DateTime  @default(now()) @map("last_used_at") @db.Timestamptz(3)
+  /// Absolute lifetime; refresh never extends past this.
+  expiresAt     DateTime  @map("expires_at") @db.Timestamptz(3)
+  /// Sliding inactivity timeout.
+  idleExpiresAt DateTime  @map("idle_expires_at") @db.Timestamptz(3)
+  revokedAt     DateTime? @map("revoked_at") @db.Timestamptz(3)
+  ipAddress     String?   @map("ip_address") @db.VarChar(45)
+  userAgent     String?   @map("user_agent") @db.VarChar(255)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+/// Failed-login tracking keyed by normalised username, whether or not that user exists,
+/// so lockout behaviour cannot be used to discover which usernames are registered.
+model LoginThrottle {
+  key            String    @id @db.VarChar(30)
+  failures       Int       @default(0)
+  firstFailureAt DateTime  @default(now()) @map("first_failure_at") @db.Timestamptz(3)
+  lockedUntil    DateTime? @map("locked_until") @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("login_throttles")
+}
+
+/// Append-only record of security-sensitive actions. Never stores passwords or tokens.
+model AuditLog {
+  id         String      @id @default(uuid()) @db.Uuid
+  userId     String?     @map("user_id") @db.Uuid
+  action     AuditAction
+  entityType String?     @map("entity_type") @db.VarChar(50)
+  entityId   String?     @map("entity_id") @db.VarChar(64)
+  ipAddress  String?     @map("ip_address") @db.VarChar(45)
+  userAgent  String?     @map("user_agent") @db.VarChar(255)
+  metadata   Json?
+  createdAt  DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([action, createdAt])
+  @@map("audit_logs")
+}

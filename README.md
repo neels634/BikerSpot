@@ -79,3 +79,8 @@ src/planner/
 **Meet-up tab (Meet-in-the-Middle).** Riders starting in different places get one fair meetup spot plus a timed departure for each rider so everyone arrives together.
 The solver scores spots on the longest and most uneven ride, bike range, experience and wanted features. A "simulate a disruption" panel (rider late / spot closed / heavy rain on ghats)
 produces up to two proposals that the lead rider must approve before the plan changes. Disruptions are **simulated**; in production they would come from live weather and road-closure data.
+
+## Backend (in progress)
+
+A NestJS + Prisma + PostgreSQL API now lives in [`backend/`](backend/README.md) (PRD phases 1–2 done: foundation + authentication).
+The frontend is unchanged and still uses mock data; in development Vite proxies `/api/*` to the API on port 3000.
