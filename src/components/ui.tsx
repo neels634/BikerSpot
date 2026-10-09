@@ -26,12 +26,15 @@ export const compact = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10
 /** Stable colour for riders whose profile hue isn't at hand. */
 const hueOf = (u: string) => [...u].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 360, 7)
 
-export function Avatar({ username, name, hue, size = 40 }: { username: string; name?: string; hue?: number; size?: number }) {
+export function Avatar({ username, name, hue, size = 40, src }: { username: string; name?: string; hue?: number; size?: number; src?: string | null }) {
   const mine = useStore((s) => s.session === username)
   const myName = useStore((s) => s.profile.displayName)
   const myHue = useStore((s) => s.hue)
+  const myPhoto = useStore((s) => s.profile.avatarUrl)
+  const photo = mine ? myPhoto : src
   const label = (mine && myName) || name || username || '?'
   const h = (mine ? myHue : null) ?? hue ?? hueOf(username)
+  if (photo) return <img src={photo} alt="" aria-hidden className="shrink-0 rounded-full bg-surface-2 object-cover" style={{ width: size, height: size }} />
   return (
     <div
       aria-hidden

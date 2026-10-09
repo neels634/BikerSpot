@@ -11,6 +11,8 @@ import type { Achievement, Ride } from '../data/types'
 import { destPhoto } from '../data/photos'
 import { deriveBadges, deriveStats, useStore, type Highlight } from '../store'
 import { saveProfile } from '../backend/auth'
+import { ridingSinceLabel } from '../profile/fields'
+import { ProfileForm, useMyDetails } from '../profile/ProfileForm'
 import * as api from '../community/api'
 import { useFeed } from '../community/hooks'
 import { useCommunity } from '../community/store'
@@ -78,7 +80,7 @@ export default function ProfilePage({ publicView = false }: { publicView?: boole
         <div className="flex h-full flex-wrap items-end gap-5 p-5 text-white sm:p-7">
           <div className="relative">
             <div className="rounded-full border-4 border-white/90"><Avatar username={s.session!} size={104} /></div>
-            {!publicView && <button className="absolute bottom-0 right-0 grid h-8 w-8 place-items-center rounded-full bg-night text-white ring-2 ring-white" aria-label="Change profile photo" onClick={() => go('photos')}><Camera size={14} /></button>}
+            {!publicView && <button className="absolute bottom-0 right-0 grid h-8 w-8 place-items-center rounded-full bg-night text-white ring-2 ring-white" aria-label="Change profile photo" onClick={() => setEdit(true)}><Camera size={14} /></button>}
           </div>
           <div className="min-w-0 flex-1">
             <h1 className="flex items-center gap-2 text-3xl font-extrabold leading-tight">{s.profile.displayName}</h1>
@@ -111,7 +113,7 @@ export default function ProfilePage({ publicView = false }: { publicView?: boole
           <>
             <div className="px-3 sm:px-5"><Tabs<TabId> flush value={tab} onChange={go} tabs={visibleTabs.map((t) => ({ id: t.id, label: t.label }))} /></div>
             <div className="bg-bg p-3 sm:p-5">
-              {tab === 'overview' && <Overview go={go} onLog={() => setLog(true)} publicView={publicView} />}
+              {tab === 'overview' && <Overview go={go} onLog={() => setLog(true)} onEdit={() => setEdit(true)} publicView={publicView} />}
               {tab === 'garage' && <Garage publicView={publicView} />}
               {tab === 'rides' && <Rides onLog={() => setLog(true)} publicView={publicView} />}
               {tab === 'stats' && <StatsTab />}
@@ -139,7 +141,7 @@ const LinkBtn = ({ onClick, children }: { onClick: () => void; children: React.R
   <button onClick={onClick} className="flex items-center gap-1 text-xs font-semibold text-mute hover:text-ink">{children}</button>
 )
 
-function Overview({ go, onLog, publicView }: { go: (t: TabId) => void; onLog: () => void; publicView: boolean }) {
+function Overview({ go, onLog, onEdit, publicView }: { go: (t: TabId) => void; onLog: () => void; onEdit: () => void; publicView: boolean }) {
   const s = useStore()
   const [period, setPeriod] = useState<'year' | 'all'>('year')
   const [editHl, setEditHl] = useState<Highlight['kind'] | null>(null)
@@ -180,16 +182,16 @@ function Overview({ go, onLog, publicView }: { go: (t: TabId) => void; onLog: ()
           <p className="mt-2 text-[11px] text-mute">Calculated from your completed ride records.</p>
         </Panel>
 
-        <Panel title="About Me" right={!publicView && <LinkBtn onClick={() => go('settings')}><Pencil size={12} /> Edit</LinkBtn>}>
-          <dl className="space-y-3 text-sm">
-            {[
-              [Users, 'Name', s.profile.displayName], [MapPin, 'Location', s.profile.location || '—'], [BikeIcon, 'Riding Since', '2022'], [Mountain, 'Riding Style', 'Adventure / Touring'],
-              [Camera, 'Interests', 'Mountains, Weekend Rides, Bikes, Photography, Road Trips'], [Flag, 'Bio', s.profile.about || s.profile.bio || '—'],
-            ].map(([Icon, k, v]) => {
-              const I = Icon as typeof Users
-              return <div key={k as string} className="flex gap-3"><I size={16} className="mt-0.5 shrink-0 text-ink/70" /><div className="min-w-0"><dt className="text-[11px] font-bold">{k as string}</dt><dd className="text-[13px] text-mute">{v as string}</dd></div></div>
-            })}
-          </dl>
+        <Panel title="About Me" right={!publicView && <LinkBtn onClick={onEdit}><Pencil size={12} /> Edit</LinkBtn>}>
+          <AboutDetails
+            d={s.profile}
+            empty={publicView ? <p className="text-sm text-mute">No details shared yet.</p> : (
+              <div className="text-sm text-mute">
+                <p>Add when you started riding, your riding style, bike, interests and a few words about yourself.</p>
+                <button className="btn btn-primary mt-3" onClick={onEdit}><Pencil size={14} /> Complete your profile</button>
+              </div>
+            )}
+          />
         </Panel>
       </div>
 
@@ -276,7 +278,7 @@ function SettingsTab({ onEdit }: { onEdit: () => void }) {
   const s = useStore()
   return (
     <div className="max-w-xl space-y-3">
-      <div className="card flex items-center justify-between p-4"><div><div className="font-bold">Profile details</div><div className="text-xs text-mute">Name, bio, location and About me</div></div><button className="btn btn-ghost" onClick={onEdit}><Pencil size={14} /> Edit</button></div>
+      <div className="card flex items-center justify-between p-4"><div><div className="font-bold">Profile details</div><div className="text-xs text-mute">Photo, name, bio, location, riding details and About me</div></div><button className="btn btn-ghost" onClick={onEdit}><Pencil size={14} /> Edit</button></div>
       <div className="card p-4">
         <div className="font-bold">Profile visibility</div>
         <div className="mb-3 text-xs text-mute">Private hides rides, badges, photos and garage from everyone else.</div>
@@ -513,40 +515,48 @@ function AddGarage({ onClose }: { onClose: () => void }) {
 
 function EditProfile({ onClose }: { onClose: () => void }) {
   const s = useStore()
-  const p = s.profile
-  const [displayName, setName] = useState(p.displayName)
-  const [bio, setBio] = useState(p.bio)
-  const [location, setLocation] = useState(p.location)
-  const [about, setAbout] = useState(p.about)
-  const [visibility, setVis] = useState(p.visibility)
-  const [err, setErr] = useState('')
-  const [busy, setBusy] = useState(false)
+  const initial = useMyDetails()
+  const [visibility, setVis] = useState(s.profile.visibility)
   return (
     <Modal title="Edit profile" onClose={onClose} wide>
-      <form
-        className="space-y-4"
-        onSubmit={async (e) => {
-          e.preventDefault()
-          if (!displayName.trim()) return setErr('Display name is required.')
-          setBusy(true)
-          // Name, bio and location are public and live in the backend; About me and visibility stay on this device.
-          const failed = await saveProfile({ displayName, bio, location })
-          setBusy(false)
-          if (failed) return setErr(failed)
-          s.updateProfile({ displayName: displayName.trim(), bio: bio.trim(), location: location.trim(), about, visibility })
+      <ProfileForm
+        initial={initial}
+        submitLabel="Save changes"
+        onSubmit={async (p) => {
+          // Everything in the form is public and lives in the backend; visibility of rides/garage/photos stays on this device.
+          const failed = await saveProfile(p)
+          if (failed) return failed
+          s.updateProfile({ visibility })
           onClose()
+          return null
         }}
+        secondary={<button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>}
       >
-        {err && <div role="alert" className="text-sm text-bad">{err}</div>}
-        <div className="grid gap-4 sm:grid-cols-2"><Field label="Display name"><input className="input" value={displayName} onChange={(e) => setName(e.target.value)} maxLength={40} /></Field><Field label="Location"><input className="input" value={location} onChange={(e) => setLocation(e.target.value)} maxLength={60} /></Field></div>
-        <Field label="Bio"><input className="input" value={bio} onChange={(e) => setBio(e.target.value)} maxLength={120} /></Field>
-        <Field label="About me"><textarea className="input" rows={4} value={about} onChange={(e) => setAbout(e.target.value)} maxLength={600} /></Field>
         <Field label="Profile visibility" hint="Private hides rides, badges, photos and garage from everyone else. Individual rides also have their own visibility.">
           <select className="input" value={visibility} onChange={(e) => setVis(e.target.value as 'public')}><option value="public">Public</option><option value="followers">Followers only</option><option value="private">Private</option></select>
         </Field>
-        <div className="flex justify-end gap-2"><button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</button></div>
-      </form>
+      </ProfileForm>
     </Modal>
+  )
+}
+
+/** Riding since, style, bike, interests and About me, for any rider's profile. */
+function AboutDetails({ d, empty }: { d: { location?: string; ridingSince?: number | null; ridingStyle?: string; bike?: string; interests?: string[]; about?: string }; empty: React.ReactNode }) {
+  const rows = [
+    [MapPin, 'Location', d.location], [BikeIcon, 'Riding since', ridingSinceLabel(d.ridingSince).replace(/^Riding since /, '')],
+    [Mountain, 'Riding style', d.ridingStyle], [Gauge, 'Bike', d.bike],
+  ].filter(([, , v]) => v) as [typeof Users, string, string][]
+  const interests = d.interests ?? []
+  if (!rows.length && !interests.length && !d.about) return <>{empty}</>
+  return (
+    <dl className="space-y-3 text-sm">
+      {rows.map(([I, k, v]) => <div key={k} className="flex gap-3"><I size={16} className="mt-0.5 shrink-0 text-ink/70" /><div className="min-w-0"><dt className="text-[11px] font-bold">{k}</dt><dd className="text-[13px] text-mute">{v}</dd></div></div>)}
+      {interests.length > 0 && (
+        <div className="flex gap-3"><Camera size={16} className="mt-0.5 shrink-0 text-ink/70" /><div className="min-w-0"><dt className="text-[11px] font-bold">Interests</dt>
+          <dd className="mt-1 flex flex-wrap gap-1.5">{interests.map((i) => <span key={i} className="tag bg-surface-2 text-ink/80">{i}</span>)}</dd></div></div>
+      )}
+      {d.about && <div className="flex gap-3"><Flag size={16} className="mt-0.5 shrink-0 text-ink/70" /><div className="min-w-0"><dt className="text-[11px] font-bold">About me</dt><dd className="whitespace-pre-wrap break-words text-[13px] text-mute">{d.about}</dd></div></div>}
+    </dl>
   )
 }
 
@@ -587,7 +597,7 @@ export function RiderProfile() {
       <div className="card mb-5 overflow-hidden">
         <Hero hue={rider.hue} className="h-32 sm:h-40" />
         <div className="px-5 pb-5">
-          <div className="-mt-10 flex items-end justify-between"><div className="rounded-full border-4 border-surface"><Avatar username={rider.username} name={rider.displayName} hue={rider.hue} size={84} /></div>
+          <div className="relative -mt-10 flex items-end justify-between"><div className="rounded-full border-4 border-surface bg-surface"><Avatar username={rider.username} name={rider.displayName} hue={rider.hue} src={rider.avatarUrl} size={84} /></div>
             <button className={`btn ${following ? 'btn-ghost' : 'btn-primary'}`} onClick={() => void toggleFollow(rider.id, rider.username)}>{following ? 'Following' : 'Follow'}</button></div>
           <h1 className="mt-3 font-display text-4xl font-extrabold leading-none">{rider.displayName}</h1>
           <div className="text-sm text-mute">@{rider.username}</div>
@@ -598,6 +608,12 @@ export function RiderProfile() {
           </div>
         </div>
       </div>
+      {(rider.about || rider.ridingSince || rider.ridingStyle || rider.bike || rider.interests.length > 0) && (
+        <section className="card mb-5 p-5">
+          <h2 className="mb-3 text-[15px] font-extrabold">About {rider.displayName}</h2>
+          <AboutDetails d={{ ...rider, location: '' }} empty={null} />
+        </section>
+      )}
       <RiderRides rides={rides} name={rider.displayName} />
       <h2 className="mb-3 font-display text-2xl font-bold text-white">Posts</h2>
       <FeedList feed={feed} empty={<EmptyFeed title="No posts yet" hint={`${rider.displayName} hasn’t posted anything you can see.`} />} />

@@ -74,7 +74,7 @@ export default function SearchPage() {
       )}
       {r && r.length > 0 && (
         <Group title="Riders" icon={<User size={20} />}>
-          <div className="card divide-y divide-line">{r.map((x) => <Link key={x.id} to={`/u/${x.username}`} className="flex items-center gap-3 p-3.5 hover:bg-surface-2"><Avatar username={x.username} name={x.displayName} hue={x.hue} size={34} /><div><div className="font-semibold">{x.displayName}</div><div className="text-xs text-mute">@{x.username}{x.location ? ` · ${x.location}` : ''}</div></div></Link>)}</div>
+          <div className="card divide-y divide-line">{r.map((x) => <Link key={x.id} to={`/u/${x.username}`} className="flex items-center gap-3 p-3.5 hover:bg-surface-2"><Avatar username={x.username} name={x.displayName} hue={x.hue} src={x.avatarUrl} size={34} /><div><div className="font-semibold">{x.displayName}</div><div className="text-xs text-mute">@{x.username}{x.location ? ` · ${x.location}` : ''}</div></div></Link>)}</div>
         </Group>
       )}
       {ps.length > 0 && (

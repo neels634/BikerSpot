@@ -121,7 +121,7 @@ export function Register() {
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const [sentTo, setSentTo] = useState('')
-  if (ready && session) return <Navigate to="/profile" replace />
+  if (ready && session) return <Navigate to="/welcome" replace />
   if (sentTo) {
     return (
       <Split title="Almost there" sub="Confirm your email to finish">

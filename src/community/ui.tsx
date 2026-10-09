@@ -42,7 +42,7 @@ export function PostCard({ post: initial }: { post: Post }) {
     <article className="card p-4 sm:p-5">
       <div className="flex gap-3">
         <Link to={profileLink(post.author.username, me)} aria-label={`${post.author.displayName}'s profile`}>
-          <Avatar username={post.author.username} name={post.author.displayName} hue={post.author.hue} />
+          <Avatar username={post.author.username} name={post.author.displayName} hue={post.author.hue} src={post.author.avatarUrl} />
         </Link>
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
@@ -146,7 +146,7 @@ function Replies({ post }: { post: Post }) {
       {items?.length === 0 && <p className="text-sm text-mute">No replies yet. Start the conversation.</p>}
       {items?.map((c) => (
         <div key={c.id} className="group flex gap-2.5">
-          <Avatar username={c.author.username} name={c.author.displayName} hue={c.author.hue} size={28} />
+          <Avatar username={c.author.username} name={c.author.displayName} hue={c.author.hue} src={c.author.avatarUrl} size={28} />
           <div className="min-w-0 rounded-xl bg-surface-2 px-3 py-2 text-sm">
             <Link to={`/u/${c.author.username}`} className="font-semibold hover:underline">{c.author.displayName}</Link> <span className="text-xs text-mute">{timeAgo(c.createdAt)}</span>
             <div className="whitespace-pre-wrap break-words">{c.content}</div>
