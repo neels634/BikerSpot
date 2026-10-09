@@ -9,7 +9,7 @@ import type { Booking, DisplayStatus, Ride } from '../types.ts'
 import { BookPage, SampleBadge, durationLabel, fmtDay, hueFor, inr, useOrganizer } from '../ui.tsx'
 import { PriceBreakdown } from './BookFlow.tsx'
 
-const STATUS_STYLE: Record<DisplayStatus, string> = { upcoming: 'bg-[#dcecf8] text-[#1c5f8f]', completed: 'bg-[#dff3ea] text-[#1c7a52]', cancelled: 'bg-[#fbe9e9] text-bad' }
+const STATUS_STYLE: Record<DisplayStatus, string> = { upcoming: 'bg-info-soft text-info-ink', completed: 'bg-good-soft text-good-ink', cancelled: 'bg-bad-soft text-bad' }
 const PAY_LABEL = { 'mock-paid': 'Mock payment — no money moved', 'mock-refunded': 'Mock refund — no money moved', 'mock-partially-refunded': 'Mock partial refund — no money moved' } as const
 
 function useMine() {
@@ -113,7 +113,7 @@ export function BookingDetailPage() {
     <BookPage title={ride.title} sub={`Booking ${b.ref}`} back={{ to: '/book-rides/bookings', label: 'My Bookings' }}
       right={<button className="btn btn-ghost !py-1.5" onClick={() => window.print()}><Printer size={14} /> Print</button>}>
       {isNew && status === 'upcoming' && (
-        <div className="mb-5 flex items-start gap-3 rounded-xl border border-good/30 bg-[#e6f5ee] p-4 text-sm text-[#175f40]">
+        <div className="mb-5 flex items-start gap-3 rounded-xl border border-good/30 bg-good-soft p-4 text-sm text-good-ink">
           <CheckCircle2 size={22} className="shrink-0" />
           <div><strong className="block text-base">Booking confirmed (mock)</strong>Your reference is <strong>{b.ref}</strong>. This is a simulated booking — no payment was taken and the organizer has not been contacted.</div>
         </div>
@@ -164,7 +164,7 @@ export function BookingDetailPage() {
             {status === 'upcoming' ? (
               <>
                 <p className="text-xs text-mute">{cq.daysLeft} days to departure → <strong className="text-ink">{cq.pct}% refund</strong> ({inr(cq.refund)}, simulated) if you cancel now.</p>
-                {cq.pct < 100 && <p className="mt-1 flex items-start gap-1 text-xs text-[#b4691a]"><AlertTriangle size={13} className="mt-0.5 shrink-0" /> Full refund is only available {ride.policy.fullRefundDays}+ days before departure.</p>}
+                {cq.pct < 100 && <p className="mt-1 flex items-start gap-1 text-xs text-warn-strong"><AlertTriangle size={13} className="mt-0.5 shrink-0" /> Full refund is only available {ride.policy.fullRefundDays}+ days before departure.</p>}
                 {err && <p role="alert" className="mt-1 text-xs text-bad">{err}</p>}
                 <button className="btn btn-danger mt-3 w-full" onClick={() => setConfirm(true)}>Cancel booking</button>
               </>

@@ -165,7 +165,7 @@ export function LogRide({ routeId, onClose }: { routeId?: string; onClose: () =>
         <Field label="Who can see this ride?">
           <select className="input" value={visibility} onChange={(e) => setVisibility(e.target.value as 'public')}><option value="public">Public</option><option value="followers">Followers only</option><option value="private">Only me</option></select>
         </Field>
-        <div className="rounded-xl border border-warn/30 bg-[#fbf3de] p-3 text-xs text-[#7a5a10]">Manually logged rides are labelled <strong>Manual · unverified</strong>. They count toward your statistics but are never shown as GPS-verified.</div>
+        <div className="rounded-xl border border-warn/30 bg-warn-soft p-3 text-xs text-warn-ink">Manually logged rides are labelled <strong>Manual · unverified</strong>. They count toward your statistics but are never shown as GPS-verified.</div>
         <div className="flex justify-end gap-2"><button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Log ride'}</button></div>
       </form>
     </Modal>

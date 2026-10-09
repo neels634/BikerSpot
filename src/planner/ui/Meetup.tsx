@@ -161,12 +161,12 @@ export function Meetup({ onPlanFromSpot }: { onPlanFromSpot: (patch: Partial<Rid
 
         {status === 'ready' && active && option && shown && (
           <div className="space-y-5">
-            {notes.length > 0 && <ul className="rounded-xl border border-warn/40 bg-[#fbf3de] px-3.5 py-2.5 text-sm text-[#7a5a10]">{notes.map((n) => <li key={n}>{n}</li>)}</ul>}
+            {notes.length > 0 && <ul className="rounded-xl border border-warn/40 bg-warn-soft px-3.5 py-2.5 text-sm text-warn-ink">{notes.map((n) => <li key={n}>{n}</li>)}</ul>}
 
             <div className="card p-4 sm:p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <div className="mb-1.5 flex flex-wrap gap-1.5"><span className="tag bg-[#f3e8da] text-[#7a5428]">Meetup spot</span><ProtoBadge /></div>
+                  <div className="mb-1.5 flex flex-wrap gap-1.5"><span className="tag bg-accent-soft text-accent-ink">Meetup spot</span><ProtoBadge /></div>
                   <h2 className="text-2xl font-extrabold tracking-tight sm:text-3xl">{spotName(option.destId)}</h2>
                   <p className="mt-1 text-sm text-mute">Everyone arrives by <strong className="text-ink">{fmtClock(option.meet)}</strong> · plan to stay ~{STAY_MIN} min</p>
                 </div>
@@ -195,7 +195,7 @@ export function Meetup({ onPlanFromSpot }: { onPlanFromSpot: (patch: Partial<Rid
             )}
 
             {pending && (
-              <section className="rounded-2xl border-2 border-accent bg-[#fbf3e6] p-4 sm:p-5" aria-label="Proposed change awaiting approval">
+              <section className="rounded-2xl border-2 border-accent bg-accent-wash p-4 sm:p-5" aria-label="Proposed change awaiting approval">
                 <div className="mb-1 flex flex-wrap items-center gap-2"><span className="tag bg-accent text-white"><ShieldCheck size={11} /> Awaiting {lead.name}’s approval</span><span className="tag bg-surface-2 text-mute">Simulated: {pending.event}</span><span className="text-[11px] text-mute">re-planned in {pending.ms} ms</span></div>
                 <p className="text-sm font-semibold">{pending.reason}</p>
                 {pending.proposals.length === 0 ? (
@@ -203,7 +203,7 @@ export function Meetup({ onPlanFromSpot }: { onPlanFromSpot: (patch: Partial<Rid
                 ) : (
                   <div className="mt-3 space-y-3">
                     {pending.proposals.map((p) => (
-                      <div key={p.id} className={`rounded-xl border bg-white p-3.5 ${p.id === pending.previewId ? 'border-accent ring-1 ring-accent/50' : 'border-line'}`}>
+                      <div key={p.id} className={`rounded-xl border bg-surface p-3.5 ${p.id === pending.previewId ? 'border-accent ring-1 ring-accent/50' : 'border-line'}`}>
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <button type="button" className="text-left font-extrabold hover:text-accent" onClick={() => setPending({ ...pending, previewId: p.id })} aria-pressed={p.id === pending.previewId}>{p.label}</button>
                           <div className="flex gap-2">
@@ -237,7 +237,7 @@ export function Meetup({ onPlanFromSpot }: { onPlanFromSpot: (patch: Partial<Rid
                       <span className="text-mute">→</span>
                       <span className="inline-flex items-center gap-1.5 rounded-lg bg-surface-2 px-2.5 py-1 font-semibold">Arrive {fmtClock(l.arrive)}</span>
                     </div>
-                    <ul className="mt-2 space-y-1">{l.notes.map((n) => <li key={n.text} className={`flex gap-1.5 text-xs ${n.level === 'caution' ? 'text-[#7a5a10]' : 'text-mute'}`}><TriangleAlert size={12} className={`mt-0.5 shrink-0 ${n.level === 'caution' ? '' : 'opacity-0'}`} /> {n.text}</li>)}</ul>
+                    <ul className="mt-2 space-y-1">{l.notes.map((n) => <li key={n.text} className={`flex gap-1.5 text-xs ${n.level === 'caution' ? 'text-warn-ink' : 'text-mute'}`}><TriangleAlert size={12} className={`mt-0.5 shrink-0 ${n.level === 'caution' ? '' : 'opacity-0'}`} /> {n.text}</li>)}</ul>
                   </article>
                 ))}
                 <p className="text-[11px] text-mute">Distances are road-routed between BikerSpot places; times exclude traffic. No live traffic, weather or closures.</p>

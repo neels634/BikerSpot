@@ -150,7 +150,7 @@ export default function DiscoverPage() {
               <div className="card divide-y divide-line">
                 {upcoming.map(({ r, d }) => (
                   <div key={d.id} className="flex flex-wrap items-center gap-3 p-3.5">
-                    <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-[#f3e8da] text-center leading-tight"><span><span className="block text-[10px] font-semibold uppercase text-accent">{fmtShort(d.date).split(' ')[1]}</span><span className="block text-lg font-extrabold">{fmtShort(d.date).split(' ')[0]}</span></span></div>
+                    <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-accent-soft text-center leading-tight"><span><span className="block text-[10px] font-semibold uppercase text-accent">{fmtShort(d.date).split(' ')[1]}</span><span className="block text-lg font-extrabold">{fmtShort(d.date).split(' ')[0]}</span></span></div>
                     <div className="min-w-0 flex-1"><Link to={`/book-rides/${r.id}`} className="block truncate font-bold hover:text-accent">{r.title}</Link><div className="text-xs text-mute">{r.from} → {r.destination} · {r.days} day{r.days > 1 ? 's' : ''} · {seatsLeft(d, bookings)} seats left</div></div>
                     <div className="text-right"><div className="font-extrabold">{inr(r.basePrice)}</div><div className="text-[10px] text-mute">per rider</div></div>
                     <button className="btn btn-primary !py-1.5" onClick={() => nav(`/book-rides/${r.id}/book?departure=${d.id}`)}>Book</button>

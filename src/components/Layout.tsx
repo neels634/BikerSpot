@@ -6,6 +6,7 @@ import { SidebarArt } from './Scene'
 import { useStore } from '../store'
 import { Composer } from './Composer'
 import { signOut, useAuth } from '../backend/auth'
+import { useResolvedTheme } from '../theme'
 
 const nav = [
   { to: '/', label: 'Home', icon: Home, end: true },
@@ -41,9 +42,11 @@ export function ProtectedLayout() {
   const ready = useAuth((a) => a.ready)
   const loc = useLocation()
   const [compose, setCompose] = useState(false)
+  const theme = useResolvedTheme()
   if (!ready) return <div className="grid min-h-full place-items-center bg-bg" role="status" aria-label="Loading"><Loader2 size={28} className="animate-spin text-accent" /></div>
   if (!session) return <Navigate to="/login" replace state={{ from: loc.pathname }} />
-  const dark = isDarkRoute(loc.pathname)
+  // Dark chrome on the routes designed dark, and everywhere when the rider turns dark mode on.
+  const dark = isDarkRoute(loc.pathname) || theme === 'dark'
   return (
     <div className={`min-h-full ${dark ? 'bg-night' : 'bg-bg'}`}>
       <div className="mx-auto flex min-h-full max-w-[1480px]">
@@ -69,7 +72,7 @@ export function ProtectedLayout() {
 function Sidebar({ dark, onCompose }: { dark: boolean; onCompose: () => void }) {
   const link = (isActive: boolean) =>
     `flex items-center gap-3 rounded-lg px-3.5 py-2.5 text-[14px] font-semibold transition-colors ${
-      dark ? (isActive ? 'bg-accent/30 text-white ring-1 ring-accent/50' : 'text-white/75 hover:bg-white/5 hover:text-white') : isActive ? 'bg-[#f3e8da] text-ink' : 'text-ink/80 hover:bg-surface-2'
+      dark ? (isActive ? 'bg-accent/30 text-white ring-1 ring-accent/50' : 'text-white/75 hover:bg-white/5 hover:text-white') : isActive ? 'bg-accent-soft text-ink' : 'text-ink/80 hover:bg-surface-2'
     }`
   return (
     <aside className={`sticky top-0 hidden h-screen w-56 shrink-0 flex-col border-r lg:flex ${dark ? 'border-white/5 bg-gradient-to-b from-[#142238] via-[#0f1826] to-[#0b1019]' : 'border-line bg-surface'}`}>

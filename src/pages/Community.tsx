@@ -54,7 +54,7 @@ export default function CommunityPage() {
           </div>
           <button className="btn btn-primary mt-2.5 w-full" onClick={() => setCreate(true)}><Plus size={15} /> Create Community</button>
           <div className="no-scrollbar mt-2 min-h-0 flex-1 space-y-0.5 overflow-y-auto pr-0.5">
-            <Row active={!slug} onClick={() => { nav('/community'); setListOpen(false) }} icon={<span className="grid h-[34px] w-[34px] place-items-center rounded-full bg-[#f3e8da] text-accent"><Globe size={17} /></span>} title="All Community" sub="Posts from everyone" />
+            <Row active={!slug} onClick={() => { nav('/community'); setListOpen(false) }} icon={<span className="grid h-[34px] w-[34px] place-items-center rounded-full bg-accent-soft text-accent"><Globe size={17} /></span>} title="All Community" sub="Posts from everyone" />
             {communitiesStatus === 'loading' && communities.length === 0 && <p className="flex items-center gap-2 px-2 py-4 text-sm text-mute"><Loader2 size={14} className="animate-spin" /> Loading…</p>}
             {communitiesStatus === 'error' && (
               <p className="px-2 py-4 text-sm text-mute">Couldn’t load communities. <button className="font-semibold text-accent" onClick={() => void loadCommunities(true)}>Retry</button></p>
@@ -92,11 +92,11 @@ export default function CommunityPage() {
                 <span className="ml-auto flex gap-2">
                   <button className="btn !bg-white/15 !py-1.5 text-white backdrop-blur hover:!bg-white/25" onClick={() => setAbout(true)}><Info size={14} /> About</button>
                   {isOwner ? (
-                    <span className="btn !bg-white !py-1.5 text-ink"><Check size={14} /> Owner</span>
+                    <span className="btn !bg-surface !py-1.5 text-ink"><Check size={14} /> Owner</span>
                   ) : status === 'active' ? (
-                    <button className="btn !bg-white !py-1.5 text-ink" onClick={() => void leave(current)} title="Leave community"><Check size={14} /> Joined</button>
+                    <button className="btn !bg-surface !py-1.5 text-ink" onClick={() => void leave(current)} title="Leave community"><Check size={14} /> Joined</button>
                   ) : status === 'pending' ? (
-                    <button className="btn !bg-white !py-1.5 text-ink" onClick={() => void leave(current)}>Requested · Cancel</button>
+                    <button className="btn !bg-surface !py-1.5 text-ink" onClick={() => void leave(current)}>Requested · Cancel</button>
                   ) : (
                     <button className="btn btn-primary !py-1.5" onClick={() => void join(current)}>{current.visibility === 'private' ? 'Request to join' : 'Join'}</button>
                   )}
@@ -156,7 +156,7 @@ const categoryLabel = (c: Community) => ({ brand: 'Brand community', model: 'Mod
 
 function Row({ active, onClick, icon, title, sub, lock }: { active: boolean; onClick: () => void; icon: React.ReactNode; title: string; sub: string; lock?: boolean }) {
   return (
-    <button onClick={onClick} aria-current={active ? 'page' : undefined} className={`flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors ${active ? 'bg-[#f3e8da]' : 'hover:bg-surface-2'}`}>
+    <button onClick={onClick} aria-current={active ? 'page' : undefined} className={`flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors ${active ? 'bg-accent-soft' : 'hover:bg-surface-2'}`}>
       {icon}
       <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-semibold leading-tight">{title}</span><span className="block text-[11px] text-mute">{sub}</span></span>
       {lock ? <Lock size={12} className="text-mute" /> : <ChevronRight size={14} className="text-ink/50" />}
@@ -222,7 +222,7 @@ function AboutModal({ c, isOwner, onClose }: { c: Community; isOwner: boolean; o
           <li key={m.rider.id} className="flex items-center gap-2.5 text-sm">
             <Avatar username={m.rider.username} name={m.rider.displayName} hue={m.rider.hue} size={28} />
             <Link to={m.rider.username === me ? '/profile' : `/u/${m.rider.username}`} onClick={onClose} className="font-medium hover:underline">{m.rider.displayName}</Link>
-            {m.role === 'owner' && <span className="tag bg-[#f3e8da] text-[#7a5428]">Owner</span>}
+            {m.role === 'owner' && <span className="tag bg-accent-soft text-accent-ink">Owner</span>}
             {m.rider.username === me && <span className="text-xs text-mute">· You</span>}
             {isOwner && m.role !== 'owner' && (
               <button className="ml-auto text-xs text-mute hover:text-bad" onClick={() => { if (confirm(`Remove @${m.rider.username} from ${c.name}?`)) void act(() => api.removeMember(c.id, m.rider.id), 'Member removed') }}>Remove</button>
@@ -271,7 +271,7 @@ function CreateGroup({ onClose }: { onClose: () => void }) {
           <legend className="mb-1.5 block text-xs font-semibold text-mute">Visibility</legend>
           <div className="grid grid-cols-2 gap-2">
             {(['public', 'private'] as const).map((v) => (
-              <button type="button" key={v} aria-pressed={visibility === v} onClick={() => setVisibility(v)} className={`rounded-xl border p-3 text-left text-sm transition-colors ${visibility === v ? 'border-accent bg-[#f3e8da]' : 'border-line bg-surface'}`}>
+              <button type="button" key={v} aria-pressed={visibility === v} onClick={() => setVisibility(v)} className={`rounded-xl border p-3 text-left text-sm transition-colors ${visibility === v ? 'border-accent bg-accent-soft' : 'border-line bg-surface'}`}>
                 <div className="flex items-center gap-1.5 font-semibold capitalize">{v === 'private' ? <Lock size={14} /> : <Users size={14} />} {v}</div>
                 <div className="mt-0.5 text-xs text-mute">{v === 'public' ? 'Anyone can find, read and join.' : 'Riders request to join; you approve them.'}</div>
               </button>

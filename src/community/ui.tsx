@@ -49,7 +49,7 @@ export function PostCard({ post: initial }: { post: Post }) {
             <div className="min-w-0 text-sm">
               <Link to={profileLink(post.author.username, me)} className="font-semibold hover:underline">{mine ? 'You' : post.author.displayName}</Link>{' '}
               <span className="text-mute">@{post.author.username} · {timeAgo(post.createdAt)}</span>
-              {postTypeLabel[post.type] && <span className="tag ml-2 bg-[#f3e8da] text-[#7a5428]">{postTypeLabel[post.type]}</span>}
+              {postTypeLabel[post.type] && <span className="tag ml-2 bg-accent-soft text-accent-ink">{postTypeLabel[post.type]}</span>}
               {post.community && (
                 <div className="mt-0.5 flex items-center gap-1 text-xs text-mute">
                   <Users size={12} /> in <Link to={`/community/${post.community.slug}`} className="font-medium text-accent hover:underline">{post.community.name}</Link>

@@ -7,7 +7,7 @@ import { hoursLabel } from '../format.ts'
 import type { InterestId, Plan, PlanSummary, RidePrefs } from '../types.ts'
 import { ProtoBadge } from './kit.tsx'
 
-const DIFF_TONE = { Easy: 'bg-[#dff3ea] text-[#1c7a52]', Moderate: 'bg-[#fbf0d6] text-[#8a5d00]', Challenging: 'bg-[#fbe9e9] text-bad' } as const
+const DIFF_TONE = { Easy: 'bg-good-soft text-good-ink', Moderate: 'bg-warn-soft text-warn-ink', Challenging: 'bg-bad-soft text-bad' } as const
 
 export const Tile = ({ icon, label, value, sub }: { icon: ReactNode; label: string; value: ReactNode; sub?: string }) => (
   <div className="rounded-xl bg-surface-2 p-3">
@@ -27,7 +27,7 @@ export function PlanHeader({ plan, summary, prefs, name, saveState, onSave, onSh
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
-            <span className="tag bg-[#f3e8da] text-[#7a5428]">{STYLE_LABEL[plan.style]} route</span>
+            <span className="tag bg-accent-soft text-accent-ink">{STYLE_LABEL[plan.style]} route</span>
             <span className={`tag ${DIFF_TONE[summary.difficulty]}`}><Mountain size={10} /> {summary.difficulty}</span>
             <ProtoBadge />
           </div>
@@ -76,7 +76,7 @@ export function AltCards({ plans, selectedId, onSelect, diffs, summaries }: { pl
           return (
             <button key={pl.id} role="radio" aria-checked={on} onClick={() => onSelect(pl.id)} className={`card flex flex-col p-3.5 text-left transition-all ${on ? 'border-accent ring-2 ring-accent/50' : 'hover:-translate-y-0.5 hover:shadow-md'}`}>
               <div className="flex items-center justify-between gap-2">
-                <span className="tag bg-[#f3e8da] text-[#7a5428]">{STYLE_LABEL[pl.style]}</span>
+                <span className="tag bg-accent-soft text-accent-ink">{STYLE_LABEL[pl.style]}</span>
                 <span className={`tag ${DIFF_TONE[s.difficulty]}`}>{s.difficulty}</span>
               </div>
               <div className="mt-2 text-[15px] font-extrabold leading-snug">{pl.name}</div>
@@ -164,7 +164,7 @@ export function SafetyNotes({ summary, prefs }: { summary: PlanSummary; prefs: R
     <div className="space-y-4">
       {summary.warnings.length > 0 && (
         <ul className="space-y-2">{summary.warnings.map((w, i) => (
-          <li key={i} className={`flex gap-2 rounded-xl border px-3 py-2.5 text-sm ${w.level === 'caution' ? 'border-warn/40 bg-[#fbf3de] text-[#7a5a10]' : 'border-line bg-surface-2 text-mute'}`}>
+          <li key={i} className={`flex gap-2 rounded-xl border px-3 py-2.5 text-sm ${w.level === 'caution' ? 'border-warn/40 bg-warn-soft text-warn-ink' : 'border-line bg-surface-2 text-mute'}`}>
             <ShieldAlert size={16} className="mt-0.5 shrink-0" /> <span>{w.text}</span>
           </li>
         ))}</ul>

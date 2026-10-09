@@ -23,7 +23,7 @@ import { PlannerMap } from '../ui/PlannerMap.tsx'
 
 const CITIES = [{ id: 'pune', label: 'Pune' }, { id: 'mumbai', label: 'Mumbai' }, { id: 'nashik', label: 'Nashik' }]
 const nameOf = (id: string) => destById(id)?.name ?? id
-const DIFF_TONE: Record<string, string> = { Easy: 'bg-[#dff3ea] text-[#1c7a52]', Moderate: 'bg-[#fff1d6] text-[#8a5a00]', 'Moderate–Advanced': 'bg-[#fde3dc] text-[#9a3412]' }
+const DIFF_TONE: Record<string, string> = { Easy: 'bg-good-soft text-good-ink', Moderate: 'bg-warn-soft text-warn-ink', 'Moderate–Advanced': 'bg-bad-soft text-bad-ink' }
 
 function DataNote() {
   return (

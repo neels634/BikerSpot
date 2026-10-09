@@ -70,13 +70,13 @@ export function BikeCard({ bike, selected, onSelect }: { bike: BikeT; selected?:
     <div className={`card relative overflow-hidden transition-shadow hover:shadow-md ${selected ? 'ring-2 ring-accent' : ''}`}>
       {onSelect ? <button className="block w-full text-left" onClick={() => onSelect(bike.id)} aria-label={`Preview ${bike.brand} ${bike.model}`}>{inner}</button> : <Link to={`/bikes/${bike.id}`} className="block">{inner}</Link>}
       <button
-        className={`absolute right-2 top-2 grid h-7 w-7 place-items-center rounded-full bg-white/90 shadow ${fav ? 'text-bad' : 'text-ink/70'}`}
+        className={`absolute right-2 top-2 grid h-7 w-7 place-items-center rounded-full bg-surface/90 shadow ${fav ? 'text-bad' : 'text-ink/70'}`}
         onClick={() => s.toggleFavBike(bike.id)} aria-pressed={fav} aria-label={fav ? 'Remove from wishlist' : 'Add to wishlist'}
       >
         <Heart size={14} fill={fav ? 'currentColor' : 'none'} />
       </button>
       <button
-        className={`absolute left-2 top-2 flex h-7 items-center gap-1 rounded-full px-2 text-[10px] font-semibold shadow ${cmp ? 'bg-accent text-white' : 'bg-white/90 text-ink/70'}`}
+        className={`absolute left-2 top-2 flex h-7 items-center gap-1 rounded-full px-2 text-[10px] font-semibold shadow ${cmp ? 'bg-accent text-white' : 'bg-surface/90 text-ink/70'}`}
         onClick={() => s.toggleCompare(bike.id)} aria-pressed={cmp}
       >
         {cmp ? <Check size={12} /> : <GitCompareArrows size={12} />} Compare

@@ -16,6 +16,56 @@
   --color-bad: #d94a4a;
   --color-night: #11141a;
   --color-night-2: #181c24;
+  /* Semantic tints: light values are the original hard-coded colours; dark values below. */
+  --color-panel: #fbfaf8;
+  --color-accent-soft: #f3e8da;
+  --color-accent-wash: #fbf3e6;
+  --color-accent-ink: #7a5428;
+  --color-good-soft: #dff3ea;
+  --color-good-ink: #1c7a52;
+  --color-bad-soft: #fbe9e9;
+  --color-bad-ink: #9a3412;
+  --color-warn-soft: #fbf3de;
+  --color-warn-ink: #8a5d00;
+  --color-warn-line: #e8c97a;
+  --color-warn-strong: #b4691a;
+  --color-info-soft: #dcecf8;
+  --color-info-ink: #1c5f8f;
+  --color-violet-soft: #eadff6;
+  --color-violet-ink: #6b3fa0;
+}
+
+/* Dark mode: set by src/theme.ts (and the inline script in index.html, so there is no light flash).
+   Only token values change; every component already reads these tokens. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-bg: #0f1217;
+  --color-surface: #171b22;
+  --color-surface-2: #1f242d;
+  --color-line: #2b313c;
+  --color-ink: #ece8e1;
+  --color-mute: #a09a91;
+  --color-accent: #c08b56;
+  --color-accent-2: #e0b07a;
+  --color-good: #3fbf86;
+  --color-warn: #e0a33a;
+  --color-bad: #ef6b6b;
+  --color-panel: #13171d;
+  --color-accent-soft: #3a2c1f;
+  --color-accent-wash: #241d16;
+  --color-accent-ink: #e8c39a;
+  --color-good-soft: #143326;
+  --color-good-ink: #74d8a8;
+  --color-bad-soft: #3a1c1c;
+  --color-bad-ink: #f4a08f;
+  --color-warn-soft: #362a10;
+  --color-warn-ink: #f0c27e;
+  --color-warn-line: #6b5420;
+  --color-warn-strong: #f0a35a;
+  --color-info-soft: #15283b;
+  --color-info-ink: #8cc1f2;
+  --color-violet-soft: #2a2040;
+  --color-violet-ink: #d4a8f2;
 }
 
 html, body, #root { height: 100%; }
@@ -59,8 +109,17 @@ body {
 .chip:hover { color: var(--color-ink); border-color: #d6cbbb; }
 .chip[aria-pressed="true"] { background: var(--color-accent); border-color: var(--color-accent); color: #fff; }
 .tag { display:inline-flex; align-items:center; gap:.3rem; border-radius:999px; padding:.15rem .55rem; font-size:.7rem; font-weight:600; }
-.skeleton { background: linear-gradient(90deg,#efe9df,#f8f4ed,#efe9df); background-size: 200% 100%; animation: sk 1.2s infinite; border-radius: 12px; }
+.skeleton { background: linear-gradient(90deg,var(--color-surface-2),var(--color-bg),var(--color-surface-2)); background-size: 200% 100%; animation: sk 1.2s infinite; border-radius: 12px; }
 @keyframes sk { to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { scrollbar-width: none; }
+
+/* Component classes whose colours are not tokens */
+:root[data-theme="dark"] .btn-dark { background: #ece8e1; color: #11141a; }
+:root[data-theme="dark"] .btn-dark:hover { background: #ffffff; }
+:root[data-theme="dark"] .btn-danger { border-color: #6b2a2a; }
+:root[data-theme="dark"] .btn-primary:hover { background: #a9773f; }
+:root[data-theme="dark"] .input::placeholder { color: #6f6a63; }
+:root[data-theme="dark"] .chip:hover { border-color: #4a5160; }
+:root[data-theme="dark"] .card { box-shadow: none; }

@@ -104,7 +104,7 @@ export default function ProfilePage({ publicView = false }: { publicView?: boole
         </div>
       </Scene>
 
-      <div className="card overflow-hidden !border-transparent !bg-white">
+      <div className="card overflow-hidden !border-transparent !bg-surface">
         {hidden ? (
           <div className="p-5"><Empty title="This profile is private" hint="The rider has chosen not to share their rides, badges or photos." /></div>
         ) : (
@@ -200,7 +200,7 @@ function Overview({ go, onLog, publicView }: { go: (t: TabId) => void; onLog: ()
               {recent.map((r) => {
                 const route = r.routeId ? routeById(r.routeId) : undefined
                 return (
-                  <article key={r.id} className="overflow-hidden rounded-xl border border-line bg-white">
+                  <article key={r.id} className="overflow-hidden rounded-xl border border-line bg-surface">
                     <Hero hue={route ? destById(route.to)!.hue : 30} photo={route ? destPhoto(route.to) : undefined} className="h-28" />
                     <div className="p-2.5"><div className="truncate text-[13px] font-bold">{r.title}</div><div className="text-[11px] text-mute">{fmtDate(r.date)}</div>
                       <div className="mt-1.5 flex items-center justify-between text-[11px] text-mute"><span>{r.km} km</span><span className="tag bg-surface-2">{route?.categories[0] ?? 'Ride'}</span></div></div>
@@ -237,7 +237,7 @@ function Overview({ go, onLog, publicView }: { go: (t: TabId) => void; onLog: ()
           {mods.length === 0 ? <p className="text-sm text-mute">No modifications listed.</p> : (
             <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
               {mods.map((m) => (
-                <div key={m} className="overflow-hidden rounded-lg border border-line bg-white text-center">
+                <div key={m} className="overflow-hidden rounded-lg border border-line bg-surface text-center">
                   <div className="grid h-14 place-items-center bg-night text-accent-2"><Wrench size={20} /></div>
                   <div className="truncate px-1 py-1.5 text-[11px] font-semibold">{m}</div>
                 </div>
