@@ -13,7 +13,7 @@ SECRET=super-secret-jwt-token-with-at-least-32-characters-long
 PSQL="psql -h /tmp -p 54322 -U postgres -v ON_ERROR_STOP=1 -q"
 
 # Stop services from a previous run (tracked by pid files).
-for n in auth rest proxy; do [ -f /tmp/bikerspot-$n.pid ] && kill "$(cat /tmp/bikerspot-$n.pid)" 2>/dev/null; rm -f /tmp/bikerspot-$n.pid; done
+for n in auth rest proxy; do [ -f /tmp/bikerspot-$n.pid ] && kill "$(cat /tmp/bikerspot-$n.pid)" 2>/dev/null || true; rm -f /tmp/bikerspot-$n.pid; done
 sleep 1
 if [ "$1" = "--reset" ] && [ -d $DATA ]; then su postgres -c "$PG/pg_ctl -D $DATA stop -m fast" >/dev/null 2>&1 || true; rm -rf $DATA; fi
 
