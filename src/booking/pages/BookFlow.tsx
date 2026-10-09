@@ -127,7 +127,7 @@ function Flow({ ride }: { ride: Ride }) {
                       const qty = addons[a.id] ?? 0
                       const max = a.unit === 'rider' ? n : 1
                       return (
-                        <li key={a.id} className="flex items-center gap-3 rounded-xl border border-line bg-white p-3">
+                        <li key={a.id} className="flex items-center gap-3 rounded-xl border border-line bg-surface p-3">
                           <div className="min-w-0 flex-1"><div className="text-sm font-semibold">{a.name}</div><div className="text-xs text-mute">{a.description} · {inr(a.price)}{a.unit === 'rider' ? ' per rider' : ' per booking'}</div></div>
                           {max === 1 ? (
                             <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-[#b2814f]" checked={qty > 0} onChange={(e) => setAddons({ ...addons, [a.id]: e.target.checked ? 1 : 0 })} /> Add</label>
@@ -144,7 +144,7 @@ function Flow({ ride }: { ride: Ride }) {
                   </ul>
                 </div>
               )}
-              {mineHere && <div role="alert" className="flex items-start gap-2 rounded-xl border border-[#e8c97a] bg-[#fbf3de] p-3 text-sm text-[#6b4d0a]"><AlertCircle size={16} className="mt-0.5 shrink-0" /> You already have a booking for this departure (<Link className="font-semibold underline" to={`/book-rides/bookings/${mineHere.ref}`}>{mineHere.ref}</Link>). Choose another date or manage that booking.</div>}
+              {mineHere && <div role="alert" className="flex items-start gap-2 rounded-xl border border-warn-line bg-warn-soft p-3 text-sm text-warn-ink"><AlertCircle size={16} className="mt-0.5 shrink-0" /> You already have a booking for this departure (<Link className="font-semibold underline" to={`/book-rides/bookings/${mineHere.ref}`}>{mineHere.ref}</Link>). Choose another date or manage that booking.</div>}
               <div className="flex justify-end"><button className="btn btn-primary !px-7" disabled={!dep || left < 1 || !!mineHere} onClick={toStep2}>Continue</button></div>
             </div>
           )}
@@ -153,7 +153,7 @@ function Flow({ ride }: { ride: Ride }) {
             <div className="space-y-5">
               <div><h2 className="text-lg font-extrabold">Rider information</h2><p className="text-xs text-mute">We only collect what the organizer needs to run the ride safely. Rider 1 is prefilled from your BikerSpot profile.</p></div>
               {list.map((r, i) => (
-                <fieldset key={i} className="rounded-xl border border-line bg-white p-4">
+                <fieldset key={i} className="rounded-xl border border-line bg-surface p-4">
                   <legend className="px-1 text-sm font-extrabold">Rider {i + 1}{i === 0 ? ' (you)' : ''}</legend>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <F label="Full name" err={errors[i]?.fullName}><input className="input" value={r.fullName} onChange={(e) => setRider(i, { fullName: e.target.value })} autoComplete="name" /></F>
@@ -170,7 +170,7 @@ function Flow({ ride }: { ride: Ride }) {
                 </fieldset>
               ))}
               <datalist id="bike-list">{bikes.map((b) => <option key={b.id} value={`${b.brand} ${b.model}`} />)}</datalist>
-              <fieldset className="rounded-xl border border-line bg-white p-4">
+              <fieldset className="rounded-xl border border-line bg-surface p-4">
                 <legend className="px-1 text-sm font-extrabold">Safety acknowledgements</legend>
                 <div className="space-y-2 text-sm">
                   <Ack checked={acks.gear} onChange={(v) => setAcks({ ...acks, gear: v })}>Every rider will wear the required gear (certified helmet, jacket, gloves, boots) throughout the ride.</Ack>
@@ -199,14 +199,14 @@ function Flow({ ride }: { ride: Ride }) {
 
           {step === 3 && (
             <div className="space-y-5">
-              <div className="flex items-start gap-3 rounded-xl border border-[#e8c97a] bg-[#fbf3de] p-4 text-sm text-[#6b4d0a]">
+              <div className="flex items-start gap-3 rounded-xl border border-warn-line bg-warn-soft p-4 text-sm text-warn-ink">
                 <FlaskConical size={18} className="mt-0.5 shrink-0" />
                 <div><strong>Mock checkout.</strong> No payment gateway is connected yet, so nothing is charged. Your booking and seat are real and the organizer will see it.</div>
               </div>
               <h2 className="text-lg font-extrabold">Payment</h2>
               <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Payment method (mock)">
                 {([['upi', 'UPI', Smartphone], ['card', 'Card', CreditCard], ['netbanking', 'Net banking', Landmark]] as const).map(([v, l, Icon]) => (
-                  <button key={v} role="radio" aria-checked={method === v} onClick={() => setMethod(v)} className={`flex items-center gap-2 rounded-xl border p-3 text-sm font-semibold ${method === v ? 'border-accent bg-[#f3e8da]' : 'border-line bg-white'}`}><Icon size={17} /> {l}<span className="ml-auto text-[10px] font-normal text-mute">mock</span></button>
+                  <button key={v} role="radio" aria-checked={method === v} onClick={() => setMethod(v)} className={`flex items-center gap-2 rounded-xl border p-3 text-sm font-semibold ${method === v ? 'border-accent bg-accent-soft' : 'border-line bg-surface'}`}><Icon size={17} /> {l}<span className="ml-auto text-[10px] font-normal text-mute">mock</span></button>
                 ))}
               </div>
               <p className="text-xs text-mute">No card or bank details are collected in this prototype.</p>
@@ -241,7 +241,7 @@ function Flow({ ride }: { ride: Ride }) {
 
 export function PriceBreakdown({ q }: { q: ReturnType<typeof quote> }) {
   return (
-    <dl className="space-y-1.5 rounded-xl border border-line bg-white p-4 text-sm">
+    <dl className="space-y-1.5 rounded-xl border border-line bg-surface p-4 text-sm">
       <div className="flex justify-between"><dt className="text-mute">{inr(q.perRider)} × {q.riders} rider{q.riders > 1 ? 's' : ''}</dt><dd>{inr(q.base)}</dd></div>
       {q.addonLines.map((l) => <div key={l.label} className="flex justify-between"><dt className="text-mute">{l.label}</dt><dd>{inr(l.amount)}</dd></div>)}
       <div className="flex justify-between"><dt className="text-mute">Platform fee (2.5%)</dt><dd>{inr(q.platformFee)}</dd></div>
@@ -254,9 +254,9 @@ export function PriceBreakdown({ q }: { q: ReturnType<typeof quote> }) {
 function DepartureOption({ dep, selected, onSelect }: { dep: Departure; selected: boolean; onSelect: () => void }) {
   const left = useDepartureLeft(dep)
   return (
-    <button onClick={onSelect} disabled={left === 0} aria-pressed={selected} className={`rounded-xl border p-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${selected ? 'border-accent bg-[#f3e8da]' : 'border-line bg-white hover:bg-surface-2'}`}>
+    <button onClick={onSelect} disabled={left === 0} aria-pressed={selected} className={`rounded-xl border p-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${selected ? 'border-accent bg-accent-soft' : 'border-line bg-surface hover:bg-surface-2'}`}>
       <div className="text-sm font-bold">{fmtDay(dep.date)}</div>
-      <div className="text-xs text-mute">{daysAway(dep.date)} · <span className={left === 0 ? 'font-semibold text-bad' : left <= 4 ? 'font-semibold text-[#b4691a]' : ''}>{left === 0 ? 'Sold out' : `${left} seats left`}</span></div>
+      <div className="text-xs text-mute">{daysAway(dep.date)} · <span className={left === 0 ? 'font-semibold text-bad' : left <= 4 ? 'font-semibold text-warn-strong' : ''}>{left === 0 ? 'Sold out' : `${left} seats left`}</span></div>
     </button>
   )
 }

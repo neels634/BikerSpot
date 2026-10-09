@@ -35,7 +35,7 @@ export function Refine({ onRefine, busy, log, onUndo }: { onRefine: (text: strin
       {log.length > 0 && (
         <ol className="mt-4 space-y-2" aria-live="polite">
           {log.map((e, i) => (
-            <li key={e.id} className={`rounded-xl border px-3 py-2.5 text-sm ${e.matched ? 'border-line bg-surface-2' : 'border-warn/40 bg-[#fbf3de]'}`}>
+            <li key={e.id} className={`rounded-xl border px-3 py-2.5 text-sm ${e.matched ? 'border-line bg-surface-2' : 'border-warn/40 bg-warn-soft'}`}>
               <div className="flex items-start justify-between gap-2">
                 <span className="font-semibold">“{e.prompt}”</span>
                 {i === 0 && e.matched && <button type="button" onClick={onUndo} className="flex shrink-0 items-center gap-1 text-xs font-semibold text-accent hover:underline"><Undo2 size={13} /> Undo</button>}
@@ -46,7 +46,7 @@ export function Refine({ onRefine, busy, log, onUndo }: { onRefine: (text: strin
                   {e.diff && <p className="mt-1.5 text-xs font-semibold text-ink">{e.diff}</p>}
                 </>
               ) : (
-                <p className="mt-1 text-xs text-[#7a5a10]">I couldn’t map that to a change the prototype supports. Try one of the suggestions above, or mention things like highways, distance, breakfast, waterfalls, viewpoints or difficulty.</p>
+                <p className="mt-1 text-xs text-warn-ink">I couldn’t map that to a change the prototype supports. Try one of the suggestions above, or mention things like highways, distance, breakfast, waterfalls, viewpoints or difficulty.</p>
               )}
             </li>
           ))}

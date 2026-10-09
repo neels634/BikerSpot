@@ -267,7 +267,7 @@ export default function PlannerPage() {
               <div className="space-y-5">
                 <h2 ref={headingRef} tabIndex={-1} className="sr-only">Your ride plan: {plan.name}</h2>
                 {result.notes.length > 0 && (
-                  <ul className="space-y-1 rounded-xl border border-warn/40 bg-[#fbf3de] px-3.5 py-2.5 text-sm text-[#7a5a10]">{result.notes.map((n) => <li key={n} className="flex gap-2"><TriangleAlert size={15} className="mt-0.5 shrink-0" /> {n}</li>)}</ul>
+                  <ul className="space-y-1 rounded-xl border border-warn/40 bg-warn-soft px-3.5 py-2.5 text-sm text-warn-ink">{result.notes.map((n) => <li key={n} className="flex gap-2"><TriangleAlert size={15} className="mt-0.5 shrink-0" /> {n}</li>)}</ul>
                 )}
                 <PlanHeader
                   plan={plan}

@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useAuth } from './backend/auth'
+import { useApplyTheme } from './theme'
 import { NotificationsPage, ProtectedLayout } from './components/Layout'
 import { ForgotPassword, Login, Register, ResetPassword } from './pages/Auth'
 import HomePage from './pages/Home'
@@ -33,6 +34,7 @@ function RecoveryRedirect() {
 }
 
 export default function App() {
+  useApplyTheme()
   return (
     <>
     <RecoveryRedirect />

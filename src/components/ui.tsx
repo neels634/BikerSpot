@@ -67,10 +67,10 @@ export function Hero({ hue, className = '', children, photo }: { hue: number; cl
 
 export function VerificationTag({ level }: { level: Verification }) {
   const map: Record<Verification, { cls: string; icon: ReactNode }> = {
-    manual: { cls: 'bg-[#fbf0d6] text-[#8a5d00]', icon: <ShieldAlert size={12} /> },
-    destination: { cls: 'bg-[#dff3ea] text-[#1c7a52]', icon: <BadgeCheck size={12} /> },
-    gps: { cls: 'bg-[#dcecf8] text-[#1c5f8f]', icon: <Satellite size={12} /> },
-    reviewed: { cls: 'bg-[#eadff6] text-[#6b3fa0]', icon: <ShieldCheck size={12} /> },
+    manual: { cls: 'bg-warn-soft text-warn-ink', icon: <ShieldAlert size={12} /> },
+    destination: { cls: 'bg-good-soft text-good-ink', icon: <BadgeCheck size={12} /> },
+    gps: { cls: 'bg-info-soft text-info-ink', icon: <Satellite size={12} /> },
+    reviewed: { cls: 'bg-violet-soft text-violet-ink', icon: <ShieldCheck size={12} /> },
   }
   return (
     <span className={`tag ${map[level].cls}`} title="Labels reflect the evidence collected for the ride">

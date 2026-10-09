@@ -42,12 +42,12 @@ function Detail({ ride, all }: { ride: Ride; all: Ride[] }) {
     id: ride.id, name: ride.title, from: known[0].destId!, to: known[known.length - 1].destId!, via: known.slice(1, -1).map((s) => s.destId!), km: ride.km, hours: 0,
     categories: [], difficulty: ride.difficulty, road: 'State road', tags: [], description: '', highlights: [], bestSeason: '', source: 'Schematic',
   } : null
-  const diffTone = ride.difficulty === 'Easy' ? 'bg-[#dff3ea] text-[#1c7a52]' : ride.difficulty === 'Moderate' ? 'bg-[#fbf0d6] text-[#8a5d00]' : 'bg-[#fbe9e9] text-bad'
+  const diffTone = ride.difficulty === 'Easy' ? 'bg-good-soft text-good-ink' : ride.difficulty === 'Moderate' ? 'bg-warn-soft text-warn-ink' : 'bg-bad-soft text-bad'
   const images = ride.images.length ? ride.images : [undefined]
 
   return (
     <BookPage title={ride.title} back={{ to: '/book-rides', label: 'All rides' }} sub={`${ride.from} → ${ride.destination}`}
-      right={<div className="flex gap-2">{ride.status === 'cancelled' && <span className="tag bg-[#fbe9e9] text-bad">Cancelled by organizer</span>}<button onClick={() => toggleWish(ride.id)} aria-pressed={wished} className={`btn !py-1.5 ${wished ? 'btn-primary' : 'btn-ghost'}`}><Heart size={14} fill={wished ? 'currentColor' : 'none'} /> {wished ? 'Saved' : 'Save'}</button></div>}>
+      right={<div className="flex gap-2">{ride.status === 'cancelled' && <span className="tag bg-bad-soft text-bad">Cancelled by organizer</span>}<button onClick={() => toggleWish(ride.id)} aria-pressed={wished} className={`btn !py-1.5 ${wished ? 'btn-primary' : 'btn-ghost'}`}><Heart size={14} fill={wished ? 'currentColor' : 'none'} /> {wished ? 'Saved' : 'Save'}</button></div>}>
       {/* gallery */}
       <div className="grid gap-2 md:grid-cols-[1fr_180px]">
         <Hero hue={hueFor(ride)} photo={images[img]} className="h-64 rounded-xl sm:h-96"><span className="absolute bottom-3 left-3 flex items-center gap-1.5 rounded-full bg-black/45 px-3 py-1 text-xs font-semibold text-white backdrop-blur"><MapPin size={13} /> {ride.destination}</span></Hero>
@@ -93,9 +93,9 @@ function Detail({ ride, all }: { ride: Ride; all: Ride[] }) {
           <Card title="Itinerary">
             <ol className="space-y-2">
               {ride.itinerary.map((d, i) => (
-                <li key={d.day} className="overflow-hidden rounded-xl border border-line bg-white">
+                <li key={d.day} className="overflow-hidden rounded-xl border border-line bg-surface">
                   <button className="flex w-full items-center gap-3 p-3.5 text-left" aria-expanded={open === i} onClick={() => setOpen(open === i ? -1 : i)}>
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#f3e8da] text-sm font-extrabold text-accent">{d.day}</span>
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent-soft text-sm font-extrabold text-accent">{d.day}</span>
                     <span className="min-w-0 flex-1"><span className="block text-sm font-bold">Day {d.day}: {d.title}</span><span className="block text-xs text-mute">{d.km ? `${d.km} km` : 'No riding'} · departs {d.departure}</span></span>
                     <ChevronDown size={17} className={`text-mute transition-transform ${open === i ? 'rotate-180' : ''}`} />
                   </button>
@@ -174,7 +174,7 @@ function BookingPanel({ ride, departures }: { ride: Ride; departures: Departure[
   return (
     <aside className="lg:sticky lg:top-20 lg:self-start" aria-label="Booking">
       <div className="card p-5 shadow-sm">
-        <div className="flex items-end justify-between"><div><div className="text-[11px] text-mute">Price per rider</div><div className="text-3xl font-extrabold leading-none">{inr(ride.basePrice)}</div></div><div className={`text-xs font-bold ${sold ? 'text-bad' : left <= 4 ? 'text-[#b4691a]' : 'text-mute'}`}>{sold ? 'Sold out' : `${left} seats left`}</div></div>
+        <div className="flex items-end justify-between"><div><div className="text-[11px] text-mute">Price per rider</div><div className="text-3xl font-extrabold leading-none">{inr(ride.basePrice)}</div></div><div className={`text-xs font-bold ${sold ? 'text-bad' : left <= 4 ? 'text-warn-strong' : 'text-mute'}`}>{sold ? 'Sold out' : `${left} seats left`}</div></div>
         {departures.length === 0 ? (
           <p className="mt-4 rounded-lg bg-surface-2 p-3 text-sm text-mute">No upcoming departures are open for booking.</p>
         ) : (

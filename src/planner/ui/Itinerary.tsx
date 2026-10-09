@@ -104,7 +104,7 @@ export function Itinerary({ plan, prefs, summary, activeId, onActive, onChange }
                         <ul className="mt-2 space-y-1.5">
                           {svc.map((s) => (
                             <li key={s.key} className="flex items-start gap-2 rounded-lg bg-surface-2 px-2.5 py-1.5 text-xs text-mute">
-                              {s.kind === 'fuel' ? <Fuel size={13} className="mt-0.5 shrink-0 text-[#2f6fb2]" /> : <Utensils size={13} className="mt-0.5 shrink-0 text-[#c9751b]" />}
+                              {s.kind === 'fuel' ? <Fuel size={13} className="mt-0.5 shrink-0 text-info-ink" /> : <Utensils size={13} className="mt-0.5 shrink-0 text-[#c9751b]" />}
                               <span className="flex-1">{s.note}{s.minutes > 0 && <span className="text-[11px]"> (~{s.minutes} min)</span>}</span>
                               <button type="button" aria-label={`Remove ${s.kind} suggestion`} className="rounded p-0.5 hover:bg-line hover:text-ink" onClick={() => onChange({ ...plan, dismissed: [...plan.dismissed, s.key] })}><X size={13} /></button>
                             </li>
@@ -116,10 +116,10 @@ export function Itinerary({ plan, prefs, summary, activeId, onActive, onChange }
                         <div className="mt-3 space-y-2.5 border-t border-line pt-3 text-sm">
                           <p className="text-mute">{d.blurb}</p>
                           <div className="flex flex-wrap gap-1.5">
-                            {pt.why.map((w) => <span key={w} className="tag bg-[#f3e8da] text-[#7a5428]">{w}</span>)}
+                            {pt.why.map((w) => <span key={w} className="tag bg-accent-soft text-accent-ink">{w}</span>)}
                             {traitsOf(pt.destId).includes('photo') && <span className="tag bg-surface-2 text-mute">Photo spot (by place type)</span>}
                           </div>
-                          {note && <p className="flex gap-1.5 text-xs text-[#8a5d00]"><Info size={13} className="mt-0.5 shrink-0" /> {note}</p>}
+                          {note && <p className="flex gap-1.5 text-xs text-warn-ink"><Info size={13} className="mt-0.5 shrink-0" /> {note}</p>}
                           {passportDests.has(pt.destId) && pt.kind !== 'start' && pt.kind !== 'end' && (
                             <p className="text-xs text-mute">Bike Passport: {stamped.has(pt.destId) ? <strong className="text-good">already stamped</strong> : <>not stamped yet — log a ride to a route that reaches it to earn the stamp. <Link to="/explore/passport" className="text-accent hover:underline">View Passport</Link></>}</p>
                           )}
@@ -130,7 +130,7 @@ export function Itinerary({ plan, prefs, summary, activeId, onActive, onChange }
                       <div className="flex shrink-0 flex-col gap-0.5 sm:flex-row">
                         <button type="button" aria-label={`Move ${d.name} earlier`} disabled={!canMove(plan, id, -1)} onClick={() => onChange(movePoint(plan, id, -1))} className="grid h-8 w-8 place-items-center rounded-lg text-mute hover:bg-surface-2 hover:text-ink disabled:opacity-25"><ArrowUp size={15} /></button>
                         <button type="button" aria-label={`Move ${d.name} later`} disabled={!canMove(plan, id, 1)} onClick={() => onChange(movePoint(plan, id, 1))} className="grid h-8 w-8 place-items-center rounded-lg text-mute hover:bg-surface-2 hover:text-ink disabled:opacity-25"><ArrowDown size={15} /></button>
-                        <button type="button" aria-label={`Remove ${d.name}`} title={canRemove(plan, prefs, id) ? 'Remove this optional stop' : 'A circular ride needs at least two waypoints'} disabled={!canRemove(plan, prefs, id)} onClick={() => onChange(removePoint(plan, prefs, id))} className="grid h-8 w-8 place-items-center rounded-lg text-mute hover:bg-[#fbe9e9] hover:text-bad disabled:opacity-25"><Trash2 size={15} /></button>
+                        <button type="button" aria-label={`Remove ${d.name}`} title={canRemove(plan, prefs, id) ? 'Remove this optional stop' : 'A circular ride needs at least two waypoints'} disabled={!canRemove(plan, prefs, id)} onClick={() => onChange(removePoint(plan, prefs, id))} className="grid h-8 w-8 place-items-center rounded-lg text-mute hover:bg-bad-soft hover:text-bad disabled:opacity-25"><Trash2 size={15} /></button>
                       </div>
                     )}
                   </div>
@@ -163,7 +163,7 @@ export function Itinerary({ plan, prefs, summary, activeId, onActive, onChange }
       </div>
 
       <div className="card p-3.5">
-        <h4 className="mb-1.5 flex items-center gap-2 text-sm font-extrabold"><Fuel size={15} className="text-[#2f6fb2]" /> Fuel planning</h4>
+        <h4 className="mb-1.5 flex items-center gap-2 text-sm font-extrabold"><Fuel size={15} className="text-info-ink" /> Fuel planning</h4>
         <p className="text-xs leading-relaxed text-mute">
           A {bikeClassLabel(prefs.bikeClass).toLowerCase()} is assumed to manage about {range} km comfortably between fills. The longest stretch in this plan is ~{summary.longestFuelGapKm} km
           {summary.longestFuelGapKm > range ? ' — consider carrying extra range or adding a fuel stop.' : ', within that assumption.'} Fuel suggestions are placed in larger towns where stations are normally available; they are not verified station data, so confirm on a live map.

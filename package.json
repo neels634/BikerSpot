@@ -7,7 +7,7 @@
     "dev": "vite --port 5173",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "test": "node --import ./scripts/ts-resolve.mjs --test src/booking/service.test.ts src/booking/search.test.ts src/booking/map.test.ts src/planner/engine.test.ts src/planner/meetup.test.ts src/planner/library.test.ts src/community/feed.test.ts src/planner/tours.test.ts src/rides/map.test.ts",
+    "test": "node --import ./scripts/ts-resolve.mjs --test src/booking/service.test.ts src/booking/search.test.ts src/booking/map.test.ts src/planner/engine.test.ts src/planner/meetup.test.ts src/planner/library.test.ts src/community/feed.test.ts src/theme.test.ts src/planner/tours.test.ts src/rides/map.test.ts",
     "test:db": "node --test supabase/tests/community.test.ts supabase/tests/rides.test.ts supabase/tests/book_rides.test.ts",
     "typecheck": "tsc --noEmit",
     "android:sync": "npm run build && cap sync android",

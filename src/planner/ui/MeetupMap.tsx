@@ -88,7 +88,7 @@ export function MeetupMap({ option, ghost, className = '' }: { option: SpotOptio
         <button type="button" className={`${btn} border-b`} aria-label="Zoom out" disabled={z <= 0.6} onClick={() => setZ((v) => Math.max(0.6, v / 1.5))}><Minus size={16} /></button>
         <button type="button" className={btn} aria-label="Fit all riders to view" onClick={() => setZ(1)}><Crosshair size={15} /></button>
       </div>
-      <div className="pointer-events-none absolute bottom-2.5 left-2.5 right-14 flex flex-wrap gap-x-3 gap-y-1 rounded-lg bg-white/90 px-2.5 py-1.5 text-[10px] font-medium text-ink/80 shadow">
+      <div className="pointer-events-none absolute bottom-2.5 left-2.5 right-14 flex flex-wrap gap-x-3 gap-y-1 rounded-lg bg-surface/90 px-2.5 py-1.5 text-[10px] font-medium text-ink/80 shadow">
         {option.legs.map((l, i) => <span key={l.rider.id} className="flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-full" style={{ background: RIDER_COLORS[i % RIDER_COLORS.length] }} /> {l.rider.name}</span>)}
         <span className="flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-full bg-ink" /> Meetup spot</span>
         {ghost && <span className="flex items-center gap-1"><i className="h-0 w-3 border-t-2 border-dashed border-mute" /> Previous plan</span>}

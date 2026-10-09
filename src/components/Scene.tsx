@@ -170,7 +170,7 @@ export function BikeArt({ hue, bikeId, className = '' }: { hue: number; bikeId?:
   const photo = bikePhoto(bikeId)
   if (photo) {
     return (
-      <div className={`relative isolate overflow-hidden bg-[#ece7df] ${className}`}>
+      <div className={`relative isolate overflow-hidden bg-surface-2 ${className}`}>
         <img src={photo} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
       </div>
     )

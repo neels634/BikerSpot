@@ -85,7 +85,7 @@ export function Connect({ plan, wantsOrganized }: { plan: Plan; wantsOrganized: 
           <h3 className="mb-2 flex items-center gap-2 text-lg font-extrabold"><Award size={18} className="text-accent" /> Bike Passport</h3>
           <ul className="space-y-1.5 text-sm">
             {passportStops.map((id) => (
-              <li key={id} className="flex items-center justify-between gap-2"><span>{destById(id)?.name}</span><span className={`tag ${have.has(id) ? 'bg-[#dff3ea] text-[#1c7a52]' : 'bg-surface-2 text-mute'}`}>{have.has(id) ? 'Stamped' : 'Not stamped yet'}</span></li>
+              <li key={id} className="flex items-center justify-between gap-2"><span>{destById(id)?.name}</span><span className={`tag ${have.has(id) ? 'bg-good-soft text-good-ink' : 'bg-surface-2 text-mute'}`}>{have.has(id) ? 'Stamped' : 'Not stamped yet'}</span></li>
             ))}
           </ul>
           <p className="mt-2 text-[11px] text-mute">Stamps come from logged rides on routes that reach a destination. <Link to="/explore/passport" className="text-accent hover:underline">Open Bike Passport</Link></p>

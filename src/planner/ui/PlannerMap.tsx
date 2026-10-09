@@ -186,7 +186,7 @@ export function PlannerMap({ points, alternatives = [], services, activeId, onSe
         <button type="button" className={zoomBtn} aria-label="Fit route to view" onClick={() => { setZ(1); setPan({ x: 0, y: 0 }) }}><Crosshair size={15} /></button>
       </div>
 
-      <div className="pointer-events-none absolute bottom-2.5 left-2.5 right-14 flex flex-wrap gap-x-3 gap-y-1 rounded-lg bg-white/90 px-2.5 py-1.5 text-[10px] font-medium text-ink/80 shadow">
+      <div className="pointer-events-none absolute bottom-2.5 left-2.5 right-14 flex flex-wrap gap-x-3 gap-y-1 rounded-lg bg-surface/90 px-2.5 py-1.5 text-[10px] font-medium text-ink/80 shadow">
         <span className="flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-full bg-good" /> Start</span>
         <span className="flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-full bg-accent" /> Stop</span>
         <span className="flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-full bg-ink" /> Destination</span>
