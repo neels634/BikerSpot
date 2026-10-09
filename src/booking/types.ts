@@ -9,18 +9,16 @@ export interface Organizer {
   name: string
   description: string
   yearsExperience: number
-  ridesHosted: number // sample figure for sample organizers; derived for real ones
   base: string
   contact?: string
-  ownerId?: string // username of the BikerSpot account that owns it (undefined for sample organizers)
-  sample: boolean
+  ownerId: string // profile id of the BikerSpot account that owns it
 }
 
 export interface Departure {
   id: string
   date: string // YYYY-MM-DD
   seatsTotal: number
-  reserved: number // seats already taken by riders outside this prototype's own bookings (sample data)
+  booked: number // seats taken by confirmed bookings, counted by the backend
 }
 
 export interface DayPlan {
@@ -66,7 +64,7 @@ export interface Ride {
   difficulty: Difficulty
   basePrice: number // INR per rider
   organizerId: string
-  ownerId?: string // set for rides created in-app; only this user may manage them
+  ownerId: string // profile id of the organizer account; only it may manage the ride
   soloFriendly: boolean
   groupBookings: boolean
   maxPerBooking: number
@@ -85,8 +83,6 @@ export interface Ride {
   policy: CancelPolicy
   images: string[]
   departures: Departure[]
-  rating: { avg: number; count: number } | null // sample figures only; always shown as "sample"
-  sample: boolean
   status: 'active' | 'cancelled'
 }
 
@@ -131,14 +127,12 @@ export interface Booking {
   cancelledAt?: number
   cancelReason?: 'rider' | 'organizer'
   refund?: { pct: number; amount: number }
-  sample?: boolean
 }
 
 export type DisplayStatus = 'upcoming' | 'completed' | 'cancelled'
 
+/** What the app sends to book. Price, seats and rules are re-checked by the backend's create_booking. */
 export interface BookingInput {
-  userId: string
-  rideId: string
   departureId: string
   riders: Participant[]
   addons: Record<string, number>

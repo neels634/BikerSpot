@@ -1,14 +1,14 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowRight, CalendarDays, Compass, Filter, MapPin, RotateCcw, Search, SlidersHorizontal, Users, X } from 'lucide-react'
+import { ArrowRight, CalendarDays, Compass, Filter, MapPin, Plus, RotateCcw, Search, SlidersHorizontal, Ticket, Users, X } from 'lucide-react'
 import { Hero } from '../../components/ui'
 import { Scene } from '../../components/Scene'
-import { CATEGORIES, COLLECTIONS, POPULAR_DESTINATIONS, SAMPLE_ORGANIZERS, categoryLabel } from '../data.ts'
+import { CATEGORIES, POPULAR_DESTINATIONS, categoryLabel } from '../data.ts'
 import { DURATIONS, emptyFilters, filterRides, filtersFromParams, filtersToParams, isSearching, type Filters } from '../search.ts'
-import { daysUntil, nextDeparture, seatsBooked, seatsLeft } from '../service.ts'
+import { daysUntil, nextDeparture, seatsLeft } from '../service.ts'
 import { useAllRides, useBookingStore } from '../store.ts'
 import type { CategoryId, Difficulty, Ride } from '../types.ts'
-import { BookNav, RideCard, SampleBanner, fmtShort, hueFor, inr } from '../ui.tsx'
+import { BookNav, Loading, PaymentBanner, RideCard, fmtShort, inr } from '../ui.tsx'
 import { useStore } from '../../store.ts'
 
 const CITIES = ['Pune', 'Mumbai', 'Nashik', 'Chandigarh', 'Manali']
@@ -17,37 +17,32 @@ export default function DiscoverPage() {
   const [params, setParams] = useSearchParams()
   const nav = useNavigate()
   const f = filtersFromParams(params)
-  const col = params.get('col') ?? ''
+  const showAll = params.get('all') === '1'
   const rides = useAllRides()
-  const bookings = useBookingStore((s) => s.bookings)
   const recent = useBookingStore((s) => s.recent)
   const organizers = useBookingStore((s) => s.organizers)
   const location = useStore((s) => s.profile.location)
   const now = Date.now()
   const [showFilters, setShowFilters] = useState(false)
 
-  const update = (patch: Partial<Filters>, keepCol = false) => {
+  const update = (patch: Partial<Filters>, keepAll = false) => {
     const p = filtersToParams({ ...f, ...patch })
-    if (keepCol && col) p.set('col', col)
+    if (keepAll && showAll) p.set('all', '1')
     setParams(p, { replace: true })
   }
   const clear = () => setParams(new URLSearchParams(), { replace: true })
-  const collection = COLLECTIONS.find((c) => c.id === col)
-  const searching = isSearching(f) || !!collection
+  const searching = isSearching(f) || showAll
 
-  const results = useMemo(() => {
-    const r = filterRides(rides, f, bookings, now)
-    return collection ? r.filter((x) => collection.rideIds.includes(x.id)) : r
-  }, [rides, bookings, params])
+  const results = useMemo(() => filterRides(rides, f, now), [rides, params])
 
   const home = (location || '').split(',')[0].trim() || 'Pune'
-  const base = useMemo(() => filterRides(rides, emptyFilters, bookings, now), [rides, bookings])
-  const occupancy = (r: Ride) => { const d = nextDeparture(r, now); return d ? (d.reserved + seatsBooked(bookings, d.id)) / d.seatsTotal : 0 }
+  const base = useMemo(() => filterRides(rides, emptyFilters, now), [rides])
+  const occupancy = (r: Ride) => { const d = nextDeparture(r, now); return d ? d.booked / d.seatsTotal : 0 }
   const trending = [...base].sort((a, b) => occupancy(b) - occupancy(a)).slice(0, 6)
   const weekend = base.filter((r) => r.days <= 2 && r.from.toLowerCase() === home.toLowerCase()).slice(0, 3)
   const expeditions = base.filter((r) => r.days >= 5).slice(0, 3)
   const upcoming = base
-    .flatMap((r) => r.departures.filter((d) => daysUntil(d.date, now) >= 1 && seatsLeft(d, bookings) > 0).map((d) => ({ r, d })))
+    .flatMap((r) => r.departures.filter((d) => daysUntil(d.date, now) >= 1 && seatsLeft(d) > 0).map((d) => ({ r, d })))
     .sort((a, b) => a.d.date.localeCompare(b.d.date)).slice(0, 6)
   const recentRides = recent.map((id) => rides.find((r) => r.id === id)).filter((r): r is Ride => !!r && r.status === 'active').slice(0, 4)
   const featured = [...base].slice(0, 6)
@@ -65,9 +60,10 @@ export default function DiscoverPage() {
         </Scene>
         <SearchBar f={f} onSearch={(p) => { setParams(filtersToParams({ ...f, ...p }), { replace: true }); document.getElementById('results')?.scrollIntoView({ behavior: 'smooth' }) }} />
       </div>
-      <SampleBanner />
+      <PaymentBanner />
 
       <div className="rounded-2xl bg-bg p-4 sm:p-5">
+        <Loading>
         {/* categories */}
         <section aria-labelledby="cats">
           <div className="mb-3 flex items-end justify-between"><h2 id="cats" className="text-xl font-extrabold">Browse by category</h2>{f.cats.length > 0 && <button className="text-xs font-semibold text-accent hover:underline" onClick={() => update({ cats: [] })}>Clear category</button>}</div>
@@ -91,21 +87,20 @@ export default function DiscoverPage() {
           <section className="mt-7" aria-live="polite">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-xl font-extrabold">{collection ? collection.title : 'Search results'} <span className="text-sm font-medium text-mute">· {results.length} ride{results.length === 1 ? '' : 's'}</span></h2>
-                {collection && <p className="text-xs text-mute">{collection.blurb}</p>}
+                <h2 className="text-xl font-extrabold">{isSearching(f) ? 'Search results' : 'All rides'} <span className="text-sm font-medium text-mute">· {results.length} ride{results.length === 1 ? '' : 's'}</span></h2>
               </div>
               <div className="flex items-center gap-2">
                 <button className="btn btn-ghost lg:hidden" onClick={() => setShowFilters(!showFilters)} aria-expanded={showFilters}><SlidersHorizontal size={15} /> Filters</button>
                 <label className="flex items-center gap-2 text-xs text-mute">Sort by
                   <select className="input !h-9 !w-auto !py-1 !text-xs" value={f.sort} onChange={(e) => update({ sort: e.target.value as Filters['sort'] }, true)}>
-                    <option value="recommended">Recommended</option><option value="price-asc">Price: Low to High</option><option value="price-desc">Price: High to Low</option><option value="duration">Shortest Duration</option><option value="rating">Highest Rated</option>
+                    <option value="recommended">Recommended</option><option value="price-asc">Price: Low to High</option><option value="price-desc">Price: High to Low</option><option value="duration">Shortest Duration</option>
                   </select>
                 </label>
               </div>
             </div>
-            <ActiveChips f={f} onChange={(p) => update(p, true)} onClear={clear} collection={collection?.title} onClearCollection={() => update({})} />
+            <ActiveChips f={f} onChange={(p) => update(p, true)} onClear={clear} />
             <div className="grid gap-5 lg:grid-cols-[250px_minmax(0,1fr)]">
-              <div className={`${showFilters ? 'block' : 'hidden'} lg:block`}><FilterPanel f={f} update={(p) => update(p, true)} onReset={clear} organizers={[...SAMPLE_ORGANIZERS, ...organizers]} /></div>
+              <div className={`${showFilters ? 'block' : 'hidden'} lg:block`}><FilterPanel f={f} update={(p) => update(p, true)} onReset={clear} organizers={organizers} /></div>
               <div>
                 {results.length === 0 ? (
                   <div className="card grid place-items-center gap-1 px-6 py-14 text-center">
@@ -120,9 +115,16 @@ export default function DiscoverPage() {
               </div>
             </div>
           </section>
+        ) : base.length === 0 ? (
+          <div className="card mt-8 grid place-items-center gap-1 px-6 py-14 text-center">
+            <Ticket size={40} className="mb-2 text-ink/30" strokeWidth={1.4} />
+            <div className="font-bold">No rides are open for booking yet</div>
+            <p className="max-w-md text-sm text-mute">BikerSpot’s ride marketplace is brand new. Organizers and riding clubs can list their tours, with departure dates and seats, and riders can book them here.</p>
+            <Link to="/book-rides/organizer" className="btn btn-primary mt-3"><Plus size={15} /> List your ride</Link>
+          </div>
         ) : (
           <div className="mt-8 space-y-9">
-            <Section title="Featured rides" action={<button className="text-sm font-semibold text-accent hover:underline" onClick={() => update({ sort: 'rating' })}>See all rides <ArrowRight size={14} className="inline" /></button>}>
+            <Section title="Featured rides" action={<button className="text-sm font-semibold text-accent hover:underline" onClick={() => { const p = new URLSearchParams(); p.set('all', '1'); setParams(p, { replace: true }) }}>See all rides <ArrowRight size={14} className="inline" /></button>}>
               <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{featured.map((r) => <RideCard key={r.id} ride={r} />)}</div>
             </Section>
 
@@ -140,24 +142,24 @@ export default function DiscoverPage() {
               </div>
             </Section>
 
-            <Section title="Trending motorcycle tours" sub="Filling up fastest">
+            {base.length > 3 && <Section title="Trending motorcycle tours" sub="Filling up fastest">
               <div className="no-scrollbar -mx-1 flex snap-x gap-4 overflow-x-auto px-1 pb-2">
                 {trending.map((r) => <div key={r.id} className="w-80 shrink-0 snap-start"><RideCard ride={r} compact /></div>)}
               </div>
-            </Section>
+            </Section>}
 
-            <Section title="Upcoming group rides" sub="Next departures with open seats">
+            {upcoming.length > 0 && <Section title="Upcoming group rides" sub="Next departures with open seats">
               <div className="card divide-y divide-line">
                 {upcoming.map(({ r, d }) => (
                   <div key={d.id} className="flex flex-wrap items-center gap-3 p-3.5">
                     <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-accent-soft text-center leading-tight"><span><span className="block text-[10px] font-semibold uppercase text-accent">{fmtShort(d.date).split(' ')[1]}</span><span className="block text-lg font-extrabold">{fmtShort(d.date).split(' ')[0]}</span></span></div>
-                    <div className="min-w-0 flex-1"><Link to={`/book-rides/${r.id}`} className="block truncate font-bold hover:text-accent">{r.title}</Link><div className="text-xs text-mute">{r.from} → {r.destination} · {r.days} day{r.days > 1 ? 's' : ''} · {seatsLeft(d, bookings)} seats left</div></div>
+                    <div className="min-w-0 flex-1"><Link to={`/book-rides/${r.id}`} className="block truncate font-bold hover:text-accent">{r.title}</Link><div className="text-xs text-mute">{r.from} → {r.destination} · {r.days} day{r.days > 1 ? 's' : ''} · {seatsLeft(d)} seats left</div></div>
                     <div className="text-right"><div className="font-extrabold">{inr(r.basePrice)}</div><div className="text-[10px] text-mute">per rider</div></div>
                     <button className="btn btn-primary !py-1.5" onClick={() => nav(`/book-rides/${r.id}/book?departure=${d.id}`)}>Book</button>
                   </div>
                 ))}
               </div>
-            </Section>
+            </Section>}
 
             {weekend.length > 0 && (
               <Section title={`Weekend rides near ${home}`} sub="Short getaways from your home city">
@@ -165,9 +167,9 @@ export default function DiscoverPage() {
               </Section>
             )}
 
-            <Section title="Long-distance expeditions" sub="5 days or more">
+            {expeditions.length > 0 && <Section title="Long-distance expeditions" sub="5 days or more">
               <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{expeditions.map((r) => <RideCard key={r.id} ride={r} compact />)}</div>
-            </Section>
+            </Section>}
 
             {recentRides.length > 0 && (
               <Section title="Recently viewed">
@@ -175,22 +177,9 @@ export default function DiscoverPage() {
               </Section>
             )}
 
-            <Section title="Curated collections">
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                {COLLECTIONS.map((c) => {
-                  const first = rides.find((r) => r.id === c.rideIds[0])
-                  return (
-                    <button key={c.id} onClick={() => { const p = new URLSearchParams(); p.set('col', c.id); setParams(p, { replace: true }); setTimeout(() => document.getElementById('results')?.scrollIntoView({ behavior: 'smooth' }), 30) }} className="card flex items-center gap-3 p-2.5 text-left transition-shadow hover:shadow-md">
-                      <Hero hue={first ? hueFor(first) : 28} photo={first?.images[0]} className="h-16 w-20 shrink-0 rounded-lg" />
-                      <span className="min-w-0 flex-1"><span className="block text-sm font-bold">{c.title}</span><span className="block text-xs text-mute">{c.blurb} · {c.rideIds.length} rides</span></span>
-                      <ArrowRight size={15} className="text-mute" />
-                    </button>
-                  )
-                })}
-              </div>
-            </Section>
           </div>
         )}
+        </Loading>
       </div>
     </div>
   )
@@ -231,9 +220,8 @@ function Field({ label, icon, children }: { label: string; icon: React.ReactNode
   )
 }
 
-function ActiveChips({ f, onChange, onClear, collection, onClearCollection }: { f: Filters; onChange: (p: Partial<Filters>) => void; onClear: () => void; collection?: string; onClearCollection: () => void }) {
+function ActiveChips({ f, onChange, onClear }: { f: Filters; onChange: (p: Partial<Filters>) => void; onClear: () => void }) {
   const chips: { label: string; remove: () => void }[] = []
-  if (collection) chips.push({ label: collection, remove: onClearCollection })
   if (f.q) chips.push({ label: `To: ${f.q}`, remove: () => onChange({ q: '' }) })
   if (f.from) chips.push({ label: `From: ${f.from}`, remove: () => onChange({ from: '' }) })
   if (f.date) chips.push({ label: `On/after ${f.date}`, remove: () => onChange({ date: '' }) })
