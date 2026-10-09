@@ -10,12 +10,15 @@
     "test": "node --import ./scripts/ts-resolve.mjs --test src/booking/service.test.ts src/booking/search.test.ts src/planner/engine.test.ts src/planner/meetup.test.ts",
     "typecheck": "tsc --noEmit",
     "android:sync": "npm run build && cap sync android",
-    "android:open": "npm run android:sync && cap open android"
+    "android:open": "npm run android:sync && cap open android",
+    "ios:sync": "npm run build && cap sync ios",
+    "ios:open": "npm run ios:sync && cap open ios"
   },
   "dependencies": {
     "@capacitor/android": "^8.5.3",
     "@capacitor/app": "^8.1.2",
     "@capacitor/core": "^8.5.3",
+    "@capacitor/ios": "^8.5.3",
     "lucide-react": "^1.49.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",

@@ -9,7 +9,7 @@ function Split({ title, sub, children }: { title: string; sub: string; children:
   return (
     <div className="grid min-h-full lg:grid-cols-[1.05fr_1fr]">
       <Scene slot="login" tone="sunset" shade="bottom" riderX={560} riderScale={1.55} className="min-h-[300px] lg:min-h-screen">
-        <div className="flex h-full min-h-[300px] flex-col justify-between p-7 text-white lg:min-h-screen lg:p-9">
+        <div className="flex h-full min-h-[300px] flex-col justify-between p-7 pt-[max(1.75rem,env(safe-area-inset-top))] text-white lg:min-h-screen lg:p-9">
           <div className="flex flex-col gap-2">
             <Wordmark size="lg" dark />
             <Tagline dark className="!text-[10px]" />

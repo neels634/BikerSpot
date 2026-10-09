@@ -111,7 +111,7 @@ function TopBar({ dark }: { dark: boolean }) {
   }, [])
   const first = s.profile.displayName.split(' ')[0]
   return (
-    <header className={`sticky top-0 z-30 flex items-center gap-3 px-4 py-3 sm:px-6 ${dark ? 'bg-night/90' : 'bg-bg/90'} backdrop-blur`}>
+    <header className={`sticky top-0 z-30 flex items-center gap-3 px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] sm:px-6 ${dark ? 'bg-night/90' : 'bg-bg/90'} backdrop-blur`}>
       <Link to="/" className="flex flex-col gap-1 lg:hidden" aria-label="BikerSpot home"><Wordmark dark={dark} /></Link>
       <form
         role="search"
