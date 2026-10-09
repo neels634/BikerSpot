@@ -12,7 +12,7 @@ const PHOTO_CLASS: Partial<Record<string, string>> = {
   'hero-bikes': 'object-[center_72%]',
   login: 'object-[18%_center]',
 }
-export type Slot = 'hero-home' | 'hero-sunset' | 'hero-explore' | 'hero-bikes' | 'sidebar-art' | 'sidebar-art-dark' | 'login'
+export type Slot = 'hero-home' | 'hero-sunset' | 'hero-explore' | 'hero-bikes' | 'sidebar-art' | 'sidebar-art-dark' | 'sidebar-promo' | 'login'
 
 type Tone = 'sunset' | 'dusk' | 'forest'
 const PALETTE: Record<Tone, { sky: [string, string, string]; sun: string; far: string; mid: string; lake: string; near: string; ground: string }> = {
@@ -106,6 +106,26 @@ export function Scene({ slot, tone = 'sunset', rider = true, riderSide = 'right'
       {shade === 'bottom' && <div className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />}
       {children}
     </div>
+  )
+}
+
+/**
+ * Left-panel picture shown under "Create post": the supplied promo photo (it carries its own "Good Rides, Better People"
+ * lettering, so no overlay), or the illustrated SidebarArt when the file is missing. Same image in light and dark mode.
+ */
+export function SidebarPromo({ dark }: { dark?: boolean }) {
+  const photo = slotPhoto('sidebar-promo')
+  if (!photo) return <SidebarArt dark={dark} />
+  return (
+    <img
+      src={photo}
+      alt="Good Rides, Better People — a rider with a motorcycle looking at snowy mountains"
+      width={600}
+      height={600}
+      loading="lazy"
+      decoding="async"
+      className="block aspect-square w-full rounded-xl object-cover shadow-sm"
+    />
   )
 }
 
