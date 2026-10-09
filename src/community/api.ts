@@ -89,7 +89,7 @@ export async function reportPost(postId: string, reason = '') {
 
 /* ---------------- comments ---------------- */
 
-const COMMENT_SELECT = 'id, post_id, content, created_at, author:profiles!comments_author_id_fkey(id, username, display_name, hue)'
+const COMMENT_SELECT = 'id, post_id, content, created_at, author:profiles!comments_author_id_fkey(id, username, display_name, hue, avatar_url)'
 
 export async function fetchComments(postId: string): Promise<Comment[]> {
   const rows = check(await supabase.from('comments').select(COMMENT_SELECT).eq('post_id', postId).order('created_at').limit(200), 'Couldn’t load replies.')
@@ -149,7 +149,7 @@ export async function fetchMembers(communityId: string): Promise<Member[]> {
   const rows = check(
     await supabase
       .from('community_members')
-      .select('role, status, rider:profiles!community_members_user_id_fkey(id, username, display_name, hue)')
+      .select('role, status, rider:profiles!community_members_user_id_fkey(id, username, display_name, hue, avatar_url)')
       .eq('community_id', communityId)
       .order('created_at')
       .limit(100),
@@ -169,7 +169,7 @@ export async function removeMember(communityId: string, userId: string) {
 
 /* ---------------- riders ---------------- */
 
-const PROFILE_SELECT = 'id, username, display_name, hue, bio, location, created_at'
+const PROFILE_SELECT = 'id, username, display_name, hue, avatar_url, bio, location, created_at, about, riding_since, riding_style, interests, bike'
 
 export async function fetchProfile(username: string): Promise<RiderProfile | null> {
   const row = checkMaybe(await supabase.from('profiles').select(PROFILE_SELECT).eq('username', username.toLowerCase()).maybeSingle(), 'Couldn’t load this rider.')

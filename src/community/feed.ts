@@ -24,19 +24,23 @@ export const postTypeLabel: Partial<Record<PostType, string>> = { question: 'Que
 
 /** The columns every post query selects, with its author and community embedded. */
 export const POST_SELECT =
-  'id, type, content, route_id, like_count, comment_count, created_at, author:profiles!posts_author_id_fkey(id, username, display_name, hue), community:communities(id, slug, name)'
+  'id, type, content, route_id, like_count, comment_count, created_at, author:profiles!posts_author_id_fkey(id, username, display_name, hue, avatar_url), community:communities(id, slug, name)'
 export const COMMUNITY_SELECT = 'id, slug, name, description, category, brand, visibility, rules, hue, owner_id, member_count'
 
 type Row = Record<string, unknown>
 const one = (v: unknown): Row | null => (Array.isArray(v) ? (v[0] as Row) ?? null : (v as Row) ?? null)
 
 export function toAuthor(r: Row | null): Author {
-  if (!r) return { id: '', username: 'unknown', displayName: 'Former rider', hue: 0 }
-  return { id: String(r.id), username: String(r.username), displayName: String(r.display_name ?? r.username), hue: Number(r.hue ?? 0) }
+  if (!r) return { id: '', username: 'unknown', displayName: 'Former rider', hue: 0, avatarUrl: null }
+  return { id: String(r.id), username: String(r.username), displayName: String(r.display_name ?? r.username), hue: Number(r.hue ?? 0), avatarUrl: typeof r.avatar_url === 'string' ? r.avatar_url : null }
 }
 
 export function toProfile(r: Row): RiderProfile {
-  return { ...toAuthor(r), bio: String(r.bio ?? ''), location: String(r.location ?? ''), createdAt: String(r.created_at ?? '') }
+  return {
+    ...toAuthor(r), bio: String(r.bio ?? ''), location: String(r.location ?? ''), createdAt: String(r.created_at ?? ''),
+    about: String(r.about ?? ''), ridingSince: typeof r.riding_since === 'number' ? r.riding_since : null, ridingStyle: String(r.riding_style ?? ''),
+    interests: Array.isArray(r.interests) ? r.interests.map(String) : [], bike: String(r.bike ?? ''),
+  }
 }
 
 export function toPost(r: Row): Post {

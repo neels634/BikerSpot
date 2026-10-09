@@ -204,7 +204,7 @@ function AboutModal({ c, isOwner, onClose }: { c: Community; isOwner: boolean; o
           <ul className="mb-4 space-y-2">
             {pending.map((m) => (
               <li key={m.rider.id} className="flex items-center gap-2.5 text-sm">
-                <Avatar username={m.rider.username} name={m.rider.displayName} hue={m.rider.hue} size={28} />
+                <Avatar username={m.rider.username} name={m.rider.displayName} hue={m.rider.hue} src={m.rider.avatarUrl} size={28} />
                 <span className="min-w-0 flex-1 truncate">{m.rider.displayName} <span className="text-mute">@{m.rider.username}</span></span>
                 <button className="btn btn-primary !px-2.5 !py-1 text-xs" onClick={() => void act(() => api.approveMember(c.id, m.rider.id), `Approved @${m.rider.username}`)}><UserCheck size={13} /> Approve</button>
                 <button className="btn btn-ghost !px-2 !py-1 text-xs" aria-label={`Decline @${m.rider.username}`} onClick={() => void act(() => api.removeMember(c.id, m.rider.id), 'Request declined')}><X size={13} /></button>
@@ -220,7 +220,7 @@ function AboutModal({ c, isOwner, onClose }: { c: Community; isOwner: boolean; o
       <ul className="space-y-2">
         {active.map((m) => (
           <li key={m.rider.id} className="flex items-center gap-2.5 text-sm">
-            <Avatar username={m.rider.username} name={m.rider.displayName} hue={m.rider.hue} size={28} />
+            <Avatar username={m.rider.username} name={m.rider.displayName} hue={m.rider.hue} src={m.rider.avatarUrl} size={28} />
             <Link to={m.rider.username === me ? '/profile' : `/u/${m.rider.username}`} onClick={onClose} className="font-medium hover:underline">{m.rider.displayName}</Link>
             {m.role === 'owner' && <span className="tag bg-accent-soft text-accent-ink">Owner</span>}
             {m.rider.username === me && <span className="text-xs text-mute">· You</span>}

@@ -5,12 +5,19 @@ export interface Author {
   username: string
   displayName: string
   hue: number
+  /** Small JPEG data URL, or null for the coloured initial. */
+  avatarUrl: string | null
 }
 
 export interface RiderProfile extends Author {
   bio: string
   location: string
   createdAt: string
+  about: string
+  ridingSince: number | null
+  ridingStyle: string
+  interests: string[]
+  bike: string
 }
 
 export type CommunityCategory = 'brand' | 'model' | 'interest' | 'group'

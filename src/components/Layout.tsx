@@ -39,12 +39,15 @@ export const Tagline = ({ dark, className = '' }: { dark?: boolean; className?: 
 
 export function ProtectedLayout() {
   const session = useStore((s) => s.session)
+  const onboarded = useStore((s) => s.onboarded)
   const ready = useAuth((a) => a.ready)
   const loc = useLocation()
   const [compose, setCompose] = useState(false)
   const theme = useResolvedTheme()
   if (!ready) return <div className="grid min-h-full place-items-center bg-bg" role="status" aria-label="Loading"><Loader2 size={28} className="animate-spin text-accent" /></div>
   if (!session) return <Navigate to="/login" replace state={{ from: loc.pathname }} />
+  // New riders create their profile first (once; they can skip it).
+  if (!onboarded) return <Navigate to="/welcome" replace />
   // Dark chrome on the routes designed dark, and everywhere when the rider turns dark mode on.
   const dark = isDarkRoute(loc.pathname) || theme === 'dark'
   return (

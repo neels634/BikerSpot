@@ -1,7 +1,7 @@
 // Run with: npm test
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { groupCommunities, searchTerm, tabTypes, toCommunity, toPost, validateCommunity, validatePost, withLike } from './feed.ts'
+import { groupCommunities, searchTerm, tabTypes, toCommunity, toPost, toProfile, validateCommunity, validatePost, withLike } from './feed.ts'
 import type { Community } from './types.ts'
 
 const community = (over: Partial<Community>): Community => ({
@@ -24,6 +24,17 @@ describe('row mapping', () => {
     const p = toPost({ id: 'p2', type: 'text', content: 'x', like_count: 0, comment_count: 0, created_at: '2026-10-09T05:00:00Z', author: null, community: null })
     assert.equal(p.community, null)
     assert.equal(p.author.displayName, 'Former rider')
+    assert.equal(p.author.avatarUrl, null)
+  })
+
+  it('maps rider profile details, defaulting missing ones', () => {
+    const r = toProfile({ id: 'u1', username: 'asha', display_name: 'Asha', hue: 40, avatar_url: 'data:image/jpeg;base64,AA', riding_since: 2019, interests: ['Mountains'], about: null })
+    assert.equal(r.avatarUrl, 'data:image/jpeg;base64,AA')
+    assert.equal(r.ridingSince, 2019)
+    assert.deepEqual(r.interests, ['Mountains'])
+    assert.equal(r.about, '')
+    assert.equal(r.bike, '')
+    assert.equal(toProfile({ id: 'u2', username: 'raj' }).ridingSince, null)
   })
 
   it('maps communities with defaults for empty columns', () => {

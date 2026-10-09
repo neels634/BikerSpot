@@ -21,10 +21,14 @@ The app needs two values: the project URL and its anon (publishable) key. They a
 project), so `npm run dev`, builds and the Android APK all use it. The key is meant to be public;
 row level security in `supabase/migrations/` decides what each rider can read and write.
 
+Profiles: after signing up, riders land on **Create your profile** (`/welcome`) once: photo, location, bio, About me,
+riding since, riding style, bike and interests. They can save it or skip, and change it any time with **Edit Profile**.
+The photo is cropped and resized in the browser to a small JPEG (metadata stripped) and stored on the profile row.
+
 To set up a new project from scratch:
 
 1. Create a free project at [supabase.com](https://supabase.com).
-2. In the project's **SQL Editor**, run every file in `supabase/migrations/` in name order (`…_community.sql`, `…_rides.sql`, `…_book_rides.sql`),
+2. In the project's **SQL Editor**, run every file in `supabase/migrations/` in name order (`…_community.sql`, `…_rides.sql`, `…_book_rides.sql`, `…_profile_details.sql`),
    then (optional) `supabase/seed.sql` for starter brand, model and interest communities (they start empty).
 3. **Authentication → Sign In / Providers → Email**: keep it on. "Confirm email" is on by default; riders then confirm by
    email before their first sign-in. In **Authentication → URL Configuration**, set **Site URL** to where the web app is hosted

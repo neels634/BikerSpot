@@ -13,13 +13,22 @@ export interface ProfileData {
   bio: string
   location: string
   about: string
+  // Public details from the backend profile (see src/profile/fields.ts)
+  avatarUrl?: string | null
+  ridingSince?: number | null
+  ridingStyle?: string
+  interests?: string[]
+  bike?: string
   visibility: 'public' | 'followers' | 'private'
   highlights: Highlight[]
   photos: { id: string; src: string; caption?: string }[]
 }
 
 /** The signed-in rider as stored in the backend's profiles table. */
-export interface SignedInRider { id: string; username: string; displayName: string; bio: string; location: string; hue: number }
+export interface SignedInRider {
+  id: string; username: string; displayName: string; bio: string; location: string; hue: number
+  about: string; avatarUrl: string | null; ridingSince: number | null; ridingStyle: string; interests: string[]; bike: string; onboarded: boolean
+}
 
 // Accounts, posts, communities and follows live in the Supabase backend (src/backend, src/community).
 // This store keeps the signed-in rider's identity plus the personal data that is still device-only.
@@ -29,6 +38,8 @@ interface State {
   userId: string | null
   /** Avatar colour from the rider's backend profile. */
   hue: number | null
+  /** False until a newly signed-up rider has finished (or skipped) "Create your profile". */
+  onboarded: boolean
   /** Username the device-only data below belongs to; it is cleared when a different rider signs in. */
   owner: string | null
   profile: ProfileData
@@ -74,6 +85,7 @@ const initial = () => ({
   session: null as string | null,
   userId: null as string | null,
   hue: null as number | null,
+  onboarded: true,
   owner: null as string | null,
   ...personal(),
   toast: null as string | null,
@@ -89,8 +101,12 @@ export const useStore = create<State>()(
       signIn: (r) =>
         set((s) => {
           const base = s.owner === r.username ? {} : personal()
-          const profile = { ...(s.owner === r.username ? s.profile : personal().profile), displayName: r.displayName, bio: r.bio, location: r.location }
-          return { ...base, profile, session: r.username, userId: r.id, hue: r.hue, owner: r.username }
+          const profile = {
+            ...(s.owner === r.username ? s.profile : personal().profile),
+            displayName: r.displayName, bio: r.bio, location: r.location, about: r.about,
+            avatarUrl: r.avatarUrl, ridingSince: r.ridingSince, ridingStyle: r.ridingStyle, interests: r.interests, bike: r.bike,
+          }
+          return { ...base, profile, session: r.username, userId: r.id, hue: r.hue, owner: r.username, onboarded: r.onboarded }
         }),
       signOut: () => set({ session: null, userId: null }),
 

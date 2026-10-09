@@ -9,6 +9,7 @@ import CommunityPage from './pages/Community'
 import PlannerPage from './planner/pages/PlannerPage'
 import { PassportPage, RouteDetail } from './pages/Explore'
 import SettingsPage from './pages/Settings'
+import WelcomePage from './pages/Welcome'
 import BikesPage, { BikeDetail, ComparePage } from './pages/Bikes'
 import ProfilePage, { RiderProfile } from './pages/Profile'
 import SearchPage from './pages/Search'
@@ -43,6 +44,7 @@ export default function App() {
       <Route path="/register" element={<Register />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
+      <Route path="/welcome" element={<WelcomePage />} />
       <Route element={<ProtectedLayout />}>
         <Route path="/" element={<HomePage />} />
         <Route path="/community" element={<CommunityPage />} />
