@@ -24,7 +24,7 @@ function Split({ title, sub, children }: { title: string; sub: string; children:
           <div className="hidden gap-8 text-[10px] font-semibold tracking-[.25em] text-white/80 lg:flex"><span>PEOPLE</span><span>ROUTES</span><span>PLACES</span><span>STORIES</span></div>
         </div>
       </Scene>
-      <div className="flex flex-col bg-[#fbfaf8] px-6 py-8 sm:px-12 lg:px-16">
+      <div className="flex flex-col bg-panel px-6 py-8 sm:px-12 lg:px-16">
         <div className="text-right text-sm text-ink/70">Same Roads. Different Stories.</div>
         <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-10">
           <h1 className="text-2xl font-normal text-ink/90">{title}</h1>
@@ -125,7 +125,7 @@ export function Register() {
   if (sentTo) {
     return (
       <Split title="Almost there" sub="Confirm your email to finish">
-        <div className="rounded-xl border border-line bg-white p-5 text-sm">
+        <div className="rounded-xl border border-line bg-surface p-5 text-sm">
           <MailCheck size={28} className="mb-2 text-accent" />
           <p>We sent a confirmation link to <strong>{sentTo}</strong>. Open it on this device, then sign in.</p>
         </div>
@@ -169,7 +169,7 @@ export function ForgotPassword() {
   if (sentTo) {
     return (
       <Split title="Check your email" sub="Reset your password">
-        <div className="rounded-xl border border-line bg-white p-5 text-sm">
+        <div className="rounded-xl border border-line bg-surface p-5 text-sm">
           <MailCheck size={28} className="mb-2 text-accent" />
           <p>If <strong>{sentTo}</strong> has a BikerSpot account, we’ve sent it a link to choose a new password. It can take a minute; check spam too.</p>
           <p className="mt-2 text-mute">The link works once and expires after an hour.</p>

@@ -32,7 +32,7 @@ export function useDepartureLeft(dep: Departure) {
 }
 
 export const SampleBadge = ({ children = 'Sample data', className = '' }: { children?: ReactNode; className?: string }) => (
-  <span className={`tag bg-[#fbf0d6] text-[#8a5d00] ${className}`}><FlaskConical size={10} /> {children}</span>
+  <span className={`tag bg-warn-soft text-warn-ink ${className}`}><FlaskConical size={10} /> {children}</span>
 )
 
 export function SampleBanner() {
@@ -84,7 +84,7 @@ export function RideCard({ ride, compact }: { ride: Ride; compact?: boolean }) {
   const toggle = useBookingStore((s) => s.toggleWish)
   const org = useOrganizer(ride.organizerId)
   const { next, left, soldOut } = useRideStatus(ride)
-  const diffTone = ride.difficulty === 'Easy' ? 'bg-[#dff3ea] text-[#1c7a52]' : ride.difficulty === 'Moderate' ? 'bg-[#fbf0d6] text-[#8a5d00]' : 'bg-[#fbe9e9] text-bad'
+  const diffTone = ride.difficulty === 'Easy' ? 'bg-good-soft text-good-ink' : ride.difficulty === 'Moderate' ? 'bg-warn-soft text-warn-ink' : 'bg-bad-soft text-bad'
   const urgent = !soldOut && left <= 4
   return (
     <article className="card group flex flex-col overflow-hidden transition-shadow hover:shadow-md">
@@ -100,7 +100,7 @@ export function RideCard({ ride, compact }: { ride: Ride; compact?: boolean }) {
         </div>
         <button
           onClick={() => toggle(ride.id)} aria-pressed={wished} aria-label={wished ? 'Remove from saved rides' : 'Save ride'}
-          className={`absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-full bg-white/90 shadow ${wished ? 'text-bad' : 'text-ink/70'}`}
+          className={`absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-full bg-surface/90 shadow ${wished ? 'text-bad' : 'text-ink/70'}`}
         >
           <Heart size={15} fill={wished ? 'currentColor' : 'none'} />
         </button>
@@ -121,7 +121,7 @@ export function RideCard({ ride, compact }: { ride: Ride; compact?: boolean }) {
           <div>
             <div className="text-[11px] text-mute">from</div>
             <div className="text-xl font-extrabold leading-none">{inr(ride.basePrice)}<span className="text-xs font-medium text-mute"> / rider</span></div>
-            <div className={`mt-1 flex items-center gap-1 text-[11px] font-semibold ${soldOut ? 'text-bad' : urgent ? 'text-[#b4691a]' : 'text-mute'}`}><Users size={12} /> {soldOut ? 'Sold out' : `${left} seat${left === 1 ? '' : 's'} left`}</div>
+            <div className={`mt-1 flex items-center gap-1 text-[11px] font-semibold ${soldOut ? 'text-bad' : urgent ? 'text-warn-strong' : 'text-mute'}`}><Users size={12} /> {soldOut ? 'Sold out' : `${left} seat${left === 1 ? '' : 's'} left`}</div>
           </div>
           <div className="flex gap-2">
             <Link to={`/book-rides/${ride.id}`} className="btn btn-ghost !px-3.5 !py-2">View Details</Link>
@@ -139,7 +139,7 @@ export function StopChain({ stops }: { stops: { name: string }[] }) {
     <ol className="flex flex-wrap items-center gap-y-2 text-sm">
       {stops.map((s, i) => (
         <li key={s.name + i} className="flex items-center">
-          <span className={`rounded-full border px-3 py-1 font-medium ${i === 0 || i === stops.length - 1 ? 'border-accent bg-[#f3e8da] text-ink' : 'border-line bg-white text-mute'}`}>{s.name}</span>
+          <span className={`rounded-full border px-3 py-1 font-medium ${i === 0 || i === stops.length - 1 ? 'border-accent bg-accent-soft text-ink' : 'border-line bg-surface text-mute'}`}>{s.name}</span>
           {i < stops.length - 1 && <span className="mx-1.5 h-px w-5 bg-line" aria-hidden />}
         </li>
       ))}

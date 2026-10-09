@@ -70,7 +70,7 @@ export const darkInput = 'input !border-white/10 !bg-night !text-white placehold
 /** Honest labelling: the planner always says what it is and what it is not. */
 export function ProtoBadge({ className = '' }: { className?: string }) {
   return (
-    <span className={`tag bg-[#fbf0d6] text-[#8a5d00] ${className}`} title="Rule-based prototype: no AI model and no live routing, traffic or road-condition data">
+    <span className={`tag bg-warn-soft text-warn-ink ${className}`} title="Rule-based prototype: no AI model and no live routing, traffic or road-condition data">
       <FlaskConical size={10} /> {plannerProvider.kind === 'prototype' ? 'Prototype · simulated planning' : 'AI-assisted'}
     </span>
   )

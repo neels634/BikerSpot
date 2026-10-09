@@ -167,8 +167,8 @@ function DarkSel({ label, value, onChange, ph, opts }: { label: string; value: s
 function ProsCons({ b }: { b: Bike }) {
   return (
     <div className="grid gap-2 sm:grid-cols-2">
-      <div className="rounded-lg bg-[#e6f5ee] p-3"><div className="mb-1 flex items-center gap-1.5 font-bold text-[#1c7a52]"><Check size={14} /> Pros</div><ul className="space-y-1 text-[12px] text-ink/80">{b.pros.map((p) => <li key={p}>• {p}</li>)}</ul></div>
-      <div className="rounded-lg bg-[#fbe9e9] p-3"><div className="mb-1 flex items-center gap-1.5 font-bold text-bad"><X size={14} /> Cons</div><ul className="space-y-1 text-[12px] text-ink/80">{b.cons.map((p) => <li key={p}>• {p}</li>)}</ul></div>
+      <div className="rounded-lg bg-good-soft p-3"><div className="mb-1 flex items-center gap-1.5 font-bold text-good-ink"><Check size={14} /> Pros</div><ul className="space-y-1 text-[12px] text-ink/80">{b.pros.map((p) => <li key={p}>• {p}</li>)}</ul></div>
+      <div className="rounded-lg bg-bad-soft p-3"><div className="mb-1 flex items-center gap-1.5 font-bold text-bad"><X size={14} /> Cons</div><ul className="space-y-1 text-[12px] text-ink/80">{b.cons.map((p) => <li key={p}>• {p}</li>)}</ul></div>
     </div>
   )
 }

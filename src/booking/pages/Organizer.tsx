@@ -15,7 +15,7 @@ export default function OrganizerPage() {
   return (
     <BookPage title="Organizer dashboard" sub="Publish and manage your own motorcycle tours"
       right={org && <Link to="/book-rides/organizer/new" className="btn btn-primary !py-2"><Plus size={15} /> Create a ride</Link>}>
-      <div className="mb-5 flex items-start gap-2 rounded-xl border border-[#e8c97a] bg-[#fbf3de] p-3 text-xs text-[#6b4d0a]">
+      <div className="mb-5 flex items-start gap-2 rounded-xl border border-warn-line bg-warn-soft p-3 text-xs text-warn-ink">
         <ShieldAlert size={15} className="mt-0.5 shrink-0" />
         <span><strong>Prototype foundation.</strong> BikerSpot has no role or approval system yet, so any signed-in account can open an organizer profile here. Ownership is enforced (you can only manage rides you created), but there is no verification. In production, organizer access should require review and a server-side role.</span>
       </div>
@@ -76,7 +76,7 @@ function Dashboard() {
         ))}
       </div>
       <Tabs<Tab> value={tab} onChange={setTab} tabs={[{ id: 'rides', label: `My rides (${rides.length})` }, { id: 'bookings', label: `Bookings (${mine.length})` }, { id: 'profile', label: 'Profile' }]} />
-      {msg && <div role="status" className={`mb-3 rounded-lg px-3 py-2 text-sm ${msg.ok ? 'bg-[#e6f5ee] text-[#175f40]' : 'bg-[#fbe9e9] text-bad'}`}>{msg.text}</div>}
+      {msg && <div role="status" className={`mb-3 rounded-lg px-3 py-2 text-sm ${msg.ok ? 'bg-good-soft text-good-ink' : 'bg-bad-soft text-bad'}`}>{msg.text}</div>}
 
       {tab === 'rides' && (rides.length === 0 ? (
         <div className="card grid place-items-center gap-1 px-6 py-14 text-center"><div className="font-bold">You haven’t published a ride yet</div><p className="max-w-sm text-sm text-mute">Create a ride with an itinerary, departure dates and seat capacity. It appears in Discover straight away.</p><Link to="/book-rides/organizer/new" className="btn btn-primary mt-3"><Plus size={15} /> Create a ride</Link></div>
@@ -87,7 +87,7 @@ function Dashboard() {
               <div className="flex flex-col sm:flex-row">
                 <Hero hue={hueFor(r)} photo={r.images[0]} className="h-28 sm:h-auto sm:w-44 sm:shrink-0" />
                 <div className="min-w-0 flex-1 p-4">
-                  <div className="flex flex-wrap items-center gap-2"><Link to={`/book-rides/${r.id}`} className="text-base font-extrabold hover:text-accent">{r.title}</Link><span className={`tag ${r.status === 'active' ? 'bg-[#dff3ea] text-[#1c7a52]' : 'bg-[#fbe9e9] text-bad'}`}>{r.status}</span></div>
+                  <div className="flex flex-wrap items-center gap-2"><Link to={`/book-rides/${r.id}`} className="text-base font-extrabold hover:text-accent">{r.title}</Link><span className={`tag ${r.status === 'active' ? 'bg-good-soft text-good-ink' : 'bg-bad-soft text-bad'}`}>{r.status}</span></div>
                   <div className="text-xs text-mute">{r.from} → {r.destination} · {inr(r.basePrice)} per rider</div>
                   <div className="mt-3 overflow-x-auto">
                     <table className="w-full min-w-[420px] text-left text-xs">
@@ -126,7 +126,7 @@ function Dashboard() {
                   <tr key={b.ref} className="border-t border-line">
                     <td className="p-3 font-mono text-xs font-bold">{b.ref}</td><td>{r.title}</td><td>{d ? fmtDay(d.date) : '—'}</td>
                     <td>{b.riders[0].fullName}<div className="text-[11px] text-mute">{b.riders[0].phone}</div></td><td>{b.riders.length}</td><td>{inr(b.quote.total)}</td>
-                    <td><span className={`tag capitalize ${b.status === 'confirmed' ? 'bg-[#dff3ea] text-[#1c7a52]' : 'bg-[#fbe9e9] text-bad'}`}>{b.status}</span></td>
+                    <td><span className={`tag capitalize ${b.status === 'confirmed' ? 'bg-good-soft text-good-ink' : 'bg-bad-soft text-bad'}`}>{b.status}</span></td>
                   </tr>
                 )
               })}

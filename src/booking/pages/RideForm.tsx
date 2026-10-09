@@ -188,7 +188,7 @@ function Form({ existing }: { existing?: Ride }) {
         <Sec title="Day-by-day itinerary *">
           <div className="space-y-3">
             {itin.map((d, i) => (
-              <div key={i} className="rounded-xl border border-line bg-white p-3">
+              <div key={i} className="rounded-xl border border-line bg-surface p-3">
                 <div className="mb-2 flex items-center justify-between"><strong className="text-sm">Day {i + 1}</strong><button type="button" className="text-xs text-mute hover:text-bad disabled:opacity-40" disabled={itin.length === 1} onClick={() => setItin(itin.filter((_, k) => k !== i))}>Remove</button></div>
                 <div className="grid gap-2 sm:grid-cols-3">
                   <Fl label="Title *"><input className="input" value={d.title} onChange={(ev) => setItin(itin.map((x, k) => (k === i ? { ...x, title: ev.target.value } : x)))} /></Fl>
