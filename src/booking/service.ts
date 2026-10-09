@@ -1,10 +1,10 @@
-// Booking rules as pure functions. No React, no storage, no clock access (callers pass `now`).
-// In a production build these run on the server inside a database transaction; here they are called
-// from a single synchronous state update, which gives the same all-or-nothing behaviour in the prototype.
-import type { Booking, BookingInput, DisplayStatus, ExperienceId, Departure, Participant, Quote, Result, Ride } from './types.ts'
+// Booking rules as pure functions for the UI (previews, form validation, status). No React, no storage, no clock
+// access (callers pass `now`). The backend's create_booking / cancel_booking (supabase/migrations/*_book_rides.sql)
+// enforce the same rules authoritatively — keep quote() and the refund tiers in step with them.
+import type { Booking, DisplayStatus, ExperienceId, Departure, Participant, Quote, Ride } from './types.ts'
 
-export const PLATFORM_FEE_PCT = 2.5 // sample rate
-export const GST_PCT = 5 // sample rate
+export const PLATFORM_FEE_PCT = 2.5 // must match create_booking in the book_rides migration
+export const GST_PCT = 5 // must match create_booking in the book_rides migration
 export const MAX_RIDERS_PER_BOOKING = 6
 
 export const EXPERIENCE: { id: ExperienceId; label: string; rank: number }[] = [
@@ -29,12 +29,9 @@ export function addDays(date: string, n: number) {
   return toISODate(Date.parse(date + 'T00:00:00Z') + n * dayMs)
 }
 
-/* ---------- availability ---------- */
-export function seatsBooked(bookings: Booking[], departureId: string) {
-  return bookings.filter((b) => b.departureId === departureId && b.status === 'confirmed').reduce((n, b) => n + b.riders.length, 0)
-}
-export function seatsLeft(dep: Departure, bookings: Booking[]) {
-  return Math.max(0, dep.seatsTotal - dep.reserved - seatsBooked(bookings, dep.id))
+/* ---------- availability (seat counts come from the backend) ---------- */
+export function seatsLeft(dep: Departure) {
+  return Math.max(0, dep.seatsTotal - dep.booked)
 }
 export function findDeparture(ride: Ride, departureId: string) {
   return ride.departures.find((d) => d.id === departureId)
@@ -75,53 +72,6 @@ export function validateParticipant(p: Participant, ride: Ride, lead: boolean): 
   return e
 }
 
-/* ---------- create booking ---------- */
-export function newRef(taken: Set<string>, rand: () => number = Math.random) {
-  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-  for (let i = 0; i < 50; i++) {
-    let s = 'BS-'
-    for (let k = 0; k < 6; k++) s += alphabet[Math.floor(rand() * alphabet.length)]
-    if (!taken.has(s)) return s
-  }
-  throw new Error('could not generate a unique reference')
-}
-
-/**
- * Validates and creates a booking against the current list of bookings. Returns the new booking list.
- * Rules enforced here (and nowhere in the UI alone): ride + departure exist and are open, not in the past,
- * rider count, per-participant validation, idempotency (same key -> same booking), one active booking per
- * user per departure, and seat availability computed from every confirmed booking.
- */
-export function createBooking(rides: Ride[], bookings: Booking[], input: BookingInput, now: number, rand?: () => number): Result<{ booking: Booking; bookings: Booking[]; reused: boolean }> {
-  const dup = bookings.find((b) => b.idempotencyKey === input.idempotencyKey && b.userId === input.userId)
-  if (dup) return { ok: true, value: { booking: dup, bookings, reused: true } }
-
-  const ride = rides.find((r) => r.id === input.rideId)
-  if (!ride || ride.status !== 'active') return { ok: false, code: 'ride-unavailable', error: 'This ride is no longer available.' }
-  const dep = findDeparture(ride, input.departureId)
-  if (!dep) return { ok: false, code: 'departure-missing', error: 'That departure date does not exist.' }
-  if (daysUntil(dep.date, now) < 1) return { ok: false, code: 'departure-closed', error: 'Bookings for this departure are closed.' }
-  const n = input.riders.length
-  if (n < 1 || n > Math.min(ride.maxPerBooking, MAX_RIDERS_PER_BOOKING)) return { ok: false, code: 'rider-count', error: `You can book 1–${Math.min(ride.maxPerBooking, MAX_RIDERS_PER_BOOKING)} riders at a time.` }
-  for (let i = 0; i < n; i++) {
-    const errs = validateParticipant(input.riders[i], ride, i === 0)
-    if (Object.keys(errs).length) return { ok: false, code: 'rider-invalid', error: `Rider ${i + 1}: ${Object.values(errs)[0]}` }
-  }
-  if (bookings.some((b) => b.userId === input.userId && b.departureId === dep.id && b.status === 'confirmed'))
-    return { ok: false, code: 'duplicate', error: 'You already have a booking for this departure. Open My Bookings to manage it.' }
-  const left = seatsLeft(dep, bookings)
-  if (n > left) return { ok: false, code: 'sold-out', error: left === 0 ? 'Sorry, this departure just sold out.' : `Only ${left} seat${left === 1 ? '' : 's'} left on this departure.` }
-
-  const q = quote(ride, n, input.addons)
-  const ref = newRef(new Set(bookings.map((b) => b.ref)), rand)
-  const booking: Booking = {
-    ref, idempotencyKey: input.idempotencyKey, userId: input.userId, rideId: ride.id, departureId: dep.id,
-    riders: input.riders, addons: input.addons, quote: q, status: 'confirmed',
-    payment: { mode: 'mock', status: 'mock-paid', transactionId: input.payment.transactionId }, createdAt: now,
-  }
-  return { ok: true, value: { booking, bookings: [booking, ...bookings], reused: false } }
-}
-
 /* ---------- cancellation ---------- */
 export function statusOf(b: Booking, dep: Departure | undefined, now: number): DisplayStatus {
   if (b.status === 'cancelled') return 'cancelled'
@@ -135,32 +85,6 @@ export function cancellationQuote(b: Booking, ride: Ride, dep: Departure, now: n
   const p = ride.policy
   const pct = daysLeft >= p.fullRefundDays ? 100 : daysLeft >= p.partialDays ? p.partialPct : 0
   return { allowed: true, pct, refund: Math.round((b.quote.total * pct) / 100), daysLeft }
-}
-
-export function cancelBooking(rides: Ride[], bookings: Booking[], ref: string, userId: string, now: number, by: 'rider' | 'organizer' = 'rider'): Result<{ bookings: Booking[]; booking: Booking }> {
-  const b = bookings.find((x) => x.ref === ref)
-  // Not found and not-yours are indistinguishable on purpose: users cannot probe other people's references.
-  if (!b || (by === 'rider' && b.userId !== userId)) return { ok: false, code: 'not-found', error: 'Booking not found.' }
-  const ride = rides.find((r) => r.id === b.rideId)
-  const dep = ride && findDeparture(ride, b.departureId)
-  if (!ride || !dep) return { ok: false, code: 'not-found', error: 'Booking not found.' }
-  const cq = by === 'organizer' ? { allowed: b.status === 'confirmed', pct: 100, refund: b.quote.total, daysLeft: 0 } : cancellationQuote(b, ride, dep, now)
-  if (!cq.allowed) return { ok: false, code: 'not-cancellable', error: ('reason' in cq && cq.reason) || 'This booking cannot be cancelled.' }
-  const updated: Booking = {
-    ...b, status: 'cancelled', cancelledAt: now, cancelReason: by, refund: { pct: cq.pct, amount: cq.refund },
-    payment: { ...b.payment, status: cq.pct === 100 ? 'mock-refunded' : cq.pct === 0 ? b.payment.status : 'mock-partially-refunded' },
-  }
-  return { ok: true, value: { booking: updated, bookings: bookings.map((x) => (x.ref === ref ? updated : x)) } }
-}
-
-/* ---------- organizer seat management ---------- */
-export function setDepartureSeats(ride: Ride, bookings: Booking[], departureId: string, seatsTotal: number): Result<Ride> {
-  const dep = findDeparture(ride, departureId)
-  if (!dep) return { ok: false, code: 'departure-missing', error: 'Departure not found.' }
-  if (!Number.isInteger(seatsTotal) || seatsTotal < 1 || seatsTotal > 60) return { ok: false, code: 'bad-capacity', error: 'Capacity must be between 1 and 60.' }
-  const taken = dep.reserved + seatsBooked(bookings, dep.id)
-  if (seatsTotal < taken) return { ok: false, code: 'below-booked', error: `${taken} seats are already taken, so capacity cannot go below ${taken}.` }
-  return { ok: true, value: { ...ride, departures: ride.departures.map((d) => (d.id === departureId ? { ...d, seatsTotal } : d)) } }
 }
 
 /* ---------- search ---------- */

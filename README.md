@@ -24,7 +24,7 @@ row level security in `supabase/migrations/` decides what each rider can read an
 To set up a new project from scratch:
 
 1. Create a free project at [supabase.com](https://supabase.com).
-2. In the project's **SQL Editor**, run every file in `supabase/migrations/` in name order (`…_community.sql`, then `…_rides.sql`),
+2. In the project's **SQL Editor**, run every file in `supabase/migrations/` in name order (`…_community.sql`, `…_rides.sql`, `…_book_rides.sql`),
    then (optional) `supabase/seed.sql` for starter brand, model and interest communities (they start empty).
 3. **Authentication → Sign In / Providers → Email**: keep it on. "Confirm email" is on by default; riders then confirm by
    email before their first sign-in. In **Authentication → URL Configuration**, set **Site URL** to where the web app is hosted
@@ -57,25 +57,31 @@ names in `public/images/README.txt` and they replace the illustrations automatic
 
 ## Book Rides module
 
-Motorcycle tour discovery and booking, added to the existing app (sidebar item **Book Rides**, routes under `/book-rides`).
+Motorcycle tour discovery and booking (sidebar item **Book Rides**, routes under `/book-rides`). Organizers, tours,
+departures and bookings are real and stored in Supabase; the marketplace starts empty until an organizer lists a ride.
+**Payment is still a mock checkout**: no money is charged or refunded, and this is labelled everywhere it appears.
 
 ```
 src/booking/
   types.ts        domain types
-  data.ts         SAMPLE operators, rides, departures, categories (all clearly labelled sample data)
-  service.ts      pure booking rules: pricing, validation, seat availability, create/cancel booking, refunds
+  data.ts         fixed browse metadata: ride categories and destination shortcuts
+  service.ts      pure UI rules: price preview, rider validation, refund preview, booking status
   search.ts       pure search / filter / sort
+  map.ts          pure row <-> app mapping and the departure diff used when editing a tour
+  api.ts          Supabase calls (tours, organizers, bookings via the create_booking / cancel_booking / cancel_tour functions)
   payment.ts      PaymentProvider interface + mock provider (kept separate from booking logic)
-  store.ts        separate persisted zustand store (bookings, wishlist, organizer profiles + rides)
-  ui.tsx          shared components (RideCard, BookPage, ...)
+  store.ts        cache of tours/organizers/bookings for the signed-in rider; wishlist + recently viewed stay on the device
+  ui.tsx          shared components (RideCard, BookPage, Loading, ...)
   pages/          Discover, RideDetail, BookFlow, MyBookings (+ BookingDetail), Organizer, RideForm
-  *.test.ts       node:test suites
+  *.test.ts       node:test suites (UI rules); the booking rules themselves are tested in supabase/tests/book_rides.test.ts
 ```
 
-Commands: `npm run dev`, `npm run typecheck`, `npm test` (Node's built-in runner, no extra dependencies), `npm run build`.
-No environment variables are required. There is no backend, database or payment gateway: everything is stored in the browser.
-Production work needed: move `service.ts` behind an API with real transactions, add a payment gateway behind `PaymentProvider`,
-and add organizer approval / roles.
+The database (`supabase/migrations/20261011000000_book_rides.sql`) is authoritative: bookings are written only by
+`create_booking`, which locks the departure, re-validates riders, prevents overbooking and duplicates, and computes the price
+from the tour; `cancel_booking` applies the tour's refund tiers; `cancel_tour` refunds every booking. Rider details on a booking
+are visible only to the rider who booked and the tour's organizer.
+Production work still needed: a payment gateway behind `PaymentProvider` (verified server-side before `create_booking`),
+organizer verification, reviews, and tour images in Supabase Storage (uploads are currently small resized images stored with the tour).
 
 
 ## AI Ride Planner module

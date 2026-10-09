@@ -6,19 +6,19 @@ import { useStore } from '../../store'
 import { cancellationQuote, experienceLabel, findDeparture, statusOf } from '../service.ts'
 import { useAllRides, useBookingStore } from '../store.ts'
 import type { Booking, DisplayStatus, Ride } from '../types.ts'
-import { BookPage, SampleBadge, durationLabel, fmtDay, hueFor, inr, useOrganizer } from '../ui.tsx'
+import { BookPage, Loading, durationLabel, fmtDay, hueFor, inr, useOrganizer } from '../ui.tsx'
 import { PriceBreakdown } from './BookFlow.tsx'
 
 const STATUS_STYLE: Record<DisplayStatus, string> = { upcoming: 'bg-[#dcecf8] text-[#1c5f8f]', completed: 'bg-[#dff3ea] text-[#1c7a52]', cancelled: 'bg-[#fbe9e9] text-bad' }
 const PAY_LABEL = { 'mock-paid': 'Mock payment — no money moved', 'mock-refunded': 'Mock refund — no money moved', 'mock-partially-refunded': 'Mock partial refund — no money moved' } as const
 
 function useMine() {
-  const session = useStore((s) => s.session)
+  const userId = useStore((s) => s.userId)
   const bookings = useBookingStore((s) => s.bookings)
   const rides = useAllRides()
   const now = Date.now()
   return bookings
-    .filter((b) => b.userId === session) // a user only ever sees their own bookings
+    .filter((b) => b.userId === userId) // organizers also receive bookings on their tours; this page is only yours
     .map((b) => {
       const ride = rides.find((r) => r.id === b.rideId)
       const dep = ride && findDeparture(ride, b.departureId)
@@ -34,6 +34,7 @@ export default function MyBookingsPage() {
   const count = (s: DisplayStatus) => mine.filter((m) => m.status === s).length
   return (
     <BookPage title="My Bookings" sub="Your motorcycle tour bookings">
+      <Loading>
       <Tabs<DisplayStatus> value={tab} onChange={setTab} tabs={[{ id: 'upcoming', label: `Upcoming (${count('upcoming')})` }, { id: 'completed', label: `Completed (${count('completed')})` }, { id: 'cancelled', label: `Cancelled (${count('cancelled')})` }]} />
       {list.length === 0 ? (
         <div className="card grid place-items-center gap-1 px-6 py-14 text-center">
@@ -45,7 +46,8 @@ export default function MyBookingsPage() {
       ) : (
         <div className="space-y-3">{list.map(({ b, ride, dep, status }) => <BookingCard key={b.ref} b={b} ride={ride} date={dep.date} status={status} />)}</div>
       )}
-      <p className="mt-5 flex items-start gap-2 text-xs text-mute"><FlaskConical size={13} className="mt-0.5 shrink-0" /> Prototype: bookings are stored in this browser only, payments are simulated and cancellations/refunds are illustrative.</p>
+      <p className="mt-5 flex items-start gap-2 text-xs text-mute"><FlaskConical size={13} className="mt-0.5 shrink-0" /> Bookings are saved to your account and visible to the ride’s organizer. Payments and refunds are mock: no money moves.</p>
+      </Loading>
     </BookPage>
   )
 }
@@ -60,7 +62,7 @@ function BookingCard({ b, ride, date, status }: { b: Booking; ride: Ride; date: 
     <article className="card flex flex-col overflow-hidden sm:flex-row">
       <Hero hue={hueFor(ride)} photo={ride.images[0]} className="h-32 sm:h-auto sm:w-48 sm:shrink-0" />
       <div className="flex min-w-0 flex-1 flex-col gap-2 p-4">
-        <div className="flex flex-wrap items-center gap-2"><span className={`tag capitalize ${STATUS_STYLE[status]}`}>{status}</span>{b.sample && <SampleBadge>Sample booking</SampleBadge>}</div>
+        <div className="flex flex-wrap items-center gap-2"><span className={`tag capitalize ${STATUS_STYLE[status]}`}>{status}</span>{b.cancelReason === 'organizer' && <span className="tag bg-surface-2 text-mute">Cancelled by organizer</span>}</div>
         <Link to={`/book-rides/bookings/${b.ref}`} className="text-lg font-extrabold leading-snug hover:text-accent">{ride.title}</Link>
         <div className="flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-mute">
           <span>{ride.destination}</span><span className="flex items-center gap-1"><CalendarDays size={13} /> {fmtDay(date)}</span><span className="flex items-center gap-1"><Users size={13} /> {b.riders.length} rider{b.riders.length > 1 ? 's' : ''}</span><span className="flex items-center gap-1"><Hash size={13} /> {b.ref}</span>
@@ -72,7 +74,7 @@ function BookingCard({ b, ride, date, status }: { b: Booking; ride: Ride; date: 
           {status === 'upcoming' && <button className="btn btn-danger !py-1.5" onClick={() => setConfirm(true)}>Cancel booking</button>}
         </div>
       </div>
-      {confirm && <CancelModal b={b} refund={cq.refund} pct={cq.pct} onClose={() => setConfirm(false)} onConfirm={() => { const r = cancel(b.ref); if (!r.ok) setErr(r.error); setConfirm(false) }} />}
+      {confirm && <CancelModal b={b} refund={cq.refund} pct={cq.pct} onClose={() => setConfirm(false)} onConfirm={async () => { setConfirm(false); const r = await cancel(b.ref); if (!r.ok) setErr(r.error) }} />}
     </article>
   )
 }
@@ -102,6 +104,8 @@ export function BookingDetailPage() {
   const [confirm, setConfirm] = useState(false)
   const [err, setErr] = useState('')
   const org = useOrganizer(found?.ride.organizerId ?? '')
+  const status0 = useBookingStore((s) => s.status)
+  if (status0 !== 'ready') return <BookPage title="Booking" back={{ to: '/book-rides/bookings', label: 'My Bookings' }}><Loading>{null}</Loading></BookPage>
   if (!found) {
     // Same message whether it doesn't exist or belongs to someone else.
     return <BookPage title="Booking not found" back={{ to: '/book-rides/bookings', label: 'My Bookings' }}><div className="card p-10 text-center text-sm text-mute">We couldn’t find that booking in your account.</div></BookPage>
@@ -115,7 +119,7 @@ export function BookingDetailPage() {
       {isNew && status === 'upcoming' && (
         <div className="mb-5 flex items-start gap-3 rounded-xl border border-good/30 bg-[#e6f5ee] p-4 text-sm text-[#175f40]">
           <CheckCircle2 size={22} className="shrink-0" />
-          <div><strong className="block text-base">Booking confirmed (mock)</strong>Your reference is <strong>{b.ref}</strong>. This is a simulated booking — no payment was taken and the organizer has not been contacted.</div>
+          <div><strong className="block text-base">Booking confirmed</strong>Your reference is <strong>{b.ref}</strong>. Your seat is reserved and the organizer can see your booking. Payment was a mock checkout, so nothing was charged.</div>
         </div>
       )}
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
@@ -127,7 +131,7 @@ export function BookingDetailPage() {
               <Item k="Booking reference"><span className="font-mono font-bold">{b.ref}</span></Item>
               <Item k="Route">{ride.from} → {ride.destination}</Item>
               <Item k="Departure">{fmtDay(dep.date)} · {durationLabel(ride)}</Item>
-              <Item k="Organizer">{org?.name}{org?.sample ? ' (sample)' : ''}</Item>
+              <Item k="Organizer">{org?.name}{org?.contact && <span className="block text-xs font-normal text-mute">{org.contact}</span>}</Item>
               <Item k="Booked on">{new Date(b.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</Item>
             </div>
           </section>
@@ -172,7 +176,7 @@ export function BookingDetailPage() {
           </section>
         </div>
       </div>
-      {confirm && <CancelModal b={b} refund={cq.refund} pct={cq.pct} onClose={() => setConfirm(false)} onConfirm={() => { const r = cancel(b.ref); if (!r.ok) setErr(r.error); setConfirm(false) }} />}
+      {confirm && <CancelModal b={b} refund={cq.refund} pct={cq.pct} onClose={() => setConfirm(false)} onConfirm={async () => { setConfirm(false); const r = await cancel(b.ref); if (!r.ok) setErr(r.error) }} />}
     </BookPage>
   )
 }

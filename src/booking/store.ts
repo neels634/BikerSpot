@@ -1,185 +1,185 @@
-// Book Rides state. Kept in its own persisted store so the existing BikerSpot store is untouched.
+// Book Rides state. Tours, organizers and bookings come from the backend (src/booking/api.ts) and are cached here
+// for the signed-in rider; only the wishlist and recently viewed rides are stored on the device.
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { SAMPLE_ORGANIZERS, SAMPLE_RIDES } from './data.ts'
-import { cancelBooking as cancelRule, createBooking as createRule, quote, setDepartureSeats } from './service.ts'
-import type { Booking, BookingInput, Organizer, Participant, Result, Ride } from './types.ts'
-import { useStore } from '../store.ts'
+import { useStore } from '../store'
+import * as api from './api'
+import type { Booking, BookingInput, Organizer, Result, Ride } from './types'
 
-const DEMO_USER = 'neelrides'
-const lead = (name: string, phone: string): Participant => ({ fullName: name, age: 29, phone, email: 'neel@example.com', emergencyName: 'Family contact', emergencyPhone: '9811111111', bike: 'Triumph Scrambler 400 X', experience: '3to5' })
-
-function seedBookings(now = Date.now()): Booking[] {
-  const dep = (rideId: string, idx: number) => SAMPLE_RIDES.find((r) => r.id === rideId)!.departures[idx]
-  const mk = (ref: string, rideId: string, depIdx: number, riders: Participant[], status: Booking['status']): Booking => {
-    const ride = SAMPLE_RIDES.find((r) => r.id === rideId)!
-    const q = quote(ride, riders.length, {})
-    const b: Booking = {
-      ref, idempotencyKey: `seed-${ref}`, userId: DEMO_USER, rideId, departureId: dep(rideId, depIdx).id, riders, addons: {}, quote: q, status,
-      payment: { mode: 'mock', status: 'mock-paid', transactionId: `MOCK-${ref.slice(3)}` }, createdAt: now - 30 * 86_400_000, sample: true,
-    }
-    if (status === 'cancelled') return { ...b, cancelledAt: now - 20 * 86_400_000, cancelReason: 'rider', refund: { pct: 100, amount: q.total }, payment: { ...b.payment, status: 'mock-refunded' } }
-    return b
-  }
-  return [
-    mk('BS-DEMO01', 'pune-goa-coastal', 3, [lead('Neel Chandel', '9822000001')], 'confirmed'), // departed -> shows as Completed
-    mk('BS-DEMO02', 'pune-konkan-escape', 1, [lead('Neel Chandel', '9822000001'), { ...lead('Aarav Kulkarni', '9822000002'), email: undefined }], 'confirmed'), // upcoming
-    mk('BS-DEMO03', 'harishchandragad-offroad', 1, [lead('Neel Chandel', '9822000001')], 'cancelled'),
-  ]
-}
+const ok = <T,>(value: T): Result<T> => ({ ok: true, value })
+const fail = (e: unknown, code = 'error'): { ok: false; error: string; code: string } => ({ ok: false, code, error: e instanceof Error ? e.message : 'Something went wrong. Try again.' })
 
 interface BookingState {
+  rides: Ride[]
+  organizers: Organizer[]
+  /** Bookings visible to this rider: their own, plus bookings on tours they organize. */
   bookings: Booking[]
+  status: 'idle' | 'loading' | 'ready' | 'error'
   wishlist: string[]
   recent: string[]
-  organizers: Organizer[] // organizer profiles created in-app
-  customRides: Ride[] // rides created in-app
 
-  book: (input: BookingInput) => Result<{ booking: Booking; reused: boolean }>
-  cancel: (ref: string) => Result<Booking>
+  load: (force?: boolean) => Promise<void>
+  /** Re-fetch without switching to the loading state, so open screens (and their messages) stay put. */
+  refresh: () => Promise<void>
+  book: (input: BookingInput) => Promise<Result<{ booking: Booking }>>
+  cancel: (ref: string) => Promise<Result<Booking>>
   toggleWish: (rideId: string) => void
   viewed: (rideId: string) => void
-  createOrganizer: (o: Omit<Organizer, 'id' | 'ownerId' | 'sample' | 'ridesHosted'>) => Result<Organizer>
-  updateOrganizer: (patch: Partial<Pick<Organizer, 'name' | 'description' | 'yearsExperience' | 'base' | 'contact'>>) => Result<Organizer>
-  saveRide: (ride: Ride) => Result<Ride>
-  cancelRide: (rideId: string) => Result<number>
-  setSeats: (rideId: string, departureId: string, seats: number) => Result<Ride>
+  createOrganizer: (o: Pick<Organizer, 'name' | 'description' | 'yearsExperience' | 'base'>) => Promise<Result<Organizer>>
+  updateOrganizer: (patch: Partial<Pick<Organizer, 'name' | 'description' | 'yearsExperience' | 'base' | 'contact'>>) => Promise<Result<Organizer>>
+  saveRide: (ride: Ride) => Promise<Result<Ride>>
+  cancelRide: (rideId: string) => Promise<Result<number>>
+  setSeats: (rideId: string, departureId: string, seats: number) => Promise<Result<true>>
   reset: () => void
 }
 
-const session = () => useStore.getState().session
+const me = () => useStore.getState().userId
+const replaceRide = (rides: Ride[], r: Ride) => (rides.some((x) => x.id === r.id) ? rides.map((x) => (x.id === r.id ? r : x)) : [r, ...rides])
 
 export const useBookingStore = create<BookingState>()(
   persist(
     (set, get) => ({
-      bookings: seedBookings(),
+      rides: [],
+      organizers: [],
+      bookings: [],
+      status: 'idle',
       wishlist: [],
       recent: [],
-      organizers: [],
-      customRides: [],
 
-      // The whole check-then-write happens inside one synchronous `set` callback: nothing can interleave,
-      // which is the prototype's stand-in for a serialisable database transaction.
-      book: (input) => {
-        let out: Result<{ booking: Booking; reused: boolean }> = { ok: false, code: 'unknown', error: 'Something went wrong.' }
-        set((s) => {
-          const user = session()
-          if (!user || user !== input.userId) {
-            out = { ok: false, code: 'unauthenticated', error: 'Please sign in to book.' }
-            return s
-          }
-          const r = createRule([...SAMPLE_RIDES, ...s.customRides], s.bookings, input, Date.now())
-          if (!r.ok) {
-            out = r
-            return s
-          }
-          out = { ok: true, value: { booking: r.value.booking, reused: r.value.reused } }
-          return { bookings: r.value.bookings }
-        })
-        return out
+      load: async (force) => {
+        if (!force && (get().status === 'loading' || get().status === 'ready')) return
+        set({ status: 'loading' })
+        try {
+          const [market, bookings] = await Promise.all([api.fetchMarket(), api.fetchBookings()])
+          set({ ...market, bookings, status: 'ready' })
+        } catch {
+          set({ status: 'error' })
+        }
       },
 
-      cancel: (ref) => {
-        let out: Result<Booking> = { ok: false, code: 'unknown', error: 'Something went wrong.' }
-        set((s) => {
-          const user = session()
-          if (!user) {
-            out = { ok: false, code: 'unauthenticated', error: 'Please sign in.' }
-            return s
-          }
-          const r = cancelRule([...SAMPLE_RIDES, ...s.customRides], s.bookings, ref, user, Date.now())
-          if (!r.ok) {
-            out = r
-            return s
-          }
-          out = { ok: true, value: r.value.booking }
-          return { bookings: r.value.bookings }
-        })
-        return out
+      refresh: async () => {
+        try {
+          const [market, bookings] = await Promise.all([api.fetchMarket(), api.fetchBookings()])
+          set({ ...market, bookings, status: 'ready' })
+        } catch {
+          /* keep showing what we have */
+        }
+      },
+
+      book: async (input) => {
+        try {
+          const booking = await api.createBooking(input)
+          set((s) => ({ bookings: [booking, ...s.bookings.filter((b) => b.ref !== booking.ref)] }))
+          // Seat counts changed on the server; refresh the tour so availability is current.
+          const ride = await api.fetchRide(booking.rideId).catch(() => null)
+          if (ride) set((s) => ({ rides: replaceRide(s.rides, ride) }))
+          return ok({ booking })
+        } catch (e) {
+          return fail(e)
+        }
+      },
+
+      cancel: async (ref) => {
+        try {
+          const booking = await api.cancelBooking(ref)
+          set((s) => ({ bookings: s.bookings.map((b) => (b.ref === ref ? booking : b)) }))
+          const ride = await api.fetchRide(booking.rideId).catch(() => null)
+          if (ride) set((s) => ({ rides: replaceRide(s.rides, ride) }))
+          return ok(booking)
+        } catch (e) {
+          return fail(e)
+        }
       },
 
       toggleWish: (id) => set((s) => ({ wishlist: s.wishlist.includes(id) ? s.wishlist.filter((x) => x !== id) : [id, ...s.wishlist] })),
       viewed: (id) => set((s) => (s.recent[0] === id ? s : { recent: [id, ...s.recent.filter((x) => x !== id)].slice(0, 8) })),
 
-      createOrganizer: (o) => {
-        const user = session()
-        if (!user) return { ok: false, code: 'unauthenticated', error: 'Please sign in.' }
-        if (get().organizers.some((x) => x.ownerId === user)) return { ok: false, code: 'exists', error: 'You already have an organizer profile.' }
+      createOrganizer: async (o) => {
         if (o.name.trim().length < 3) return { ok: false, code: 'invalid', error: 'Organizer name must be at least 3 characters.' }
-        const org: Organizer = { ...o, name: o.name.trim(), id: `org-${user}`, ownerId: user, ridesHosted: 0, sample: false }
-        set((s) => ({ organizers: [...s.organizers, org] }))
-        return { ok: true, value: org }
-      },
-      updateOrganizer: (patch) => {
-        const user = session()
-        const org = get().organizers.find((x) => x.ownerId === user)
-        if (!user || !org) return { ok: false, code: 'forbidden', error: 'No organizer profile for this account.' }
-        const next = { ...org, ...patch }
-        set((s) => ({ organizers: s.organizers.map((x) => (x.id === org.id ? next : x)) }))
-        return { ok: true, value: next }
-      },
-
-      saveRide: (ride) => {
-        const user = session()
-        const org = get().organizers.find((x) => x.ownerId === user)
-        if (!user || !org) return { ok: false, code: 'forbidden', error: 'Create an organizer profile first.' }
-        const existing = get().customRides.find((r) => r.id === ride.id)
-        if (existing && existing.ownerId !== user) return { ok: false, code: 'forbidden', error: 'You can only edit your own rides.' }
-        if (!existing && SAMPLE_RIDES.some((r) => r.id === ride.id)) return { ok: false, code: 'forbidden', error: 'That ride belongs to a sample operator.' }
-        if (existing) {
-          // Edits may not shrink a departure below the seats already taken, nor drop a departure that has bookings.
-          for (const d of ride.departures) {
-            const prev = existing.departures.find((x) => x.id === d.id)
-            if (prev) {
-              const chk = setDepartureSeats({ ...existing, departures: [prev] }, get().bookings, d.id, d.seatsTotal)
-              if (!chk.ok) return chk
-            }
-          }
-          const dropped = existing.departures.filter((d) => !ride.departures.some((x) => x.id === d.id) && get().bookings.some((b) => b.departureId === d.id && b.status === 'confirmed'))
-          if (dropped.length) return { ok: false, code: 'has-bookings', error: 'A departure with confirmed bookings cannot be removed. Cancel the ride instead.' }
+        try {
+          const org = await api.createOrganizer(o)
+          set((s) => ({ organizers: [...s.organizers.filter((x) => x.id !== org.id), org] }))
+          return ok(org)
+        } catch (e) {
+          return fail(e)
         }
-        const saved: Ride = { ...ride, ownerId: user, organizerId: org.id, sample: false }
-        set((s) => ({ customRides: existing ? s.customRides.map((r) => (r.id === saved.id ? saved : r)) : [saved, ...s.customRides] }))
-        return { ok: true, value: saved }
+      },
+      updateOrganizer: async (patch) => {
+        const org = get().organizers.find((o) => o.ownerId === me())
+        if (!org) return { ok: false, code: 'forbidden', error: 'No organizer profile for this account.' }
+        try {
+          const next = await api.updateOrganizer(org.id, patch)
+          set((s) => ({ organizers: s.organizers.map((x) => (x.id === next.id ? next : x)) }))
+          return ok(next)
+        } catch (e) {
+          return fail(e)
+        }
       },
 
-      cancelRide: (rideId) => {
-        const user = session()
-        const ride = get().customRides.find((r) => r.id === rideId)
-        if (!user || !ride || ride.ownerId !== user) return { ok: false, code: 'forbidden', error: 'You can only cancel your own rides.' }
-        let n = 0
-        set((s) => {
-          let bookings = s.bookings
-          const rides = [...SAMPLE_RIDES, ...s.customRides]
-          for (const b of s.bookings.filter((x) => x.rideId === rideId && x.status === 'confirmed')) {
-            const r = cancelRule(rides, bookings, b.ref, b.userId, Date.now(), 'organizer')
-            if (r.ok) {
-              bookings = r.value.bookings
-              n++
-            }
-          }
-          return { bookings, customRides: s.customRides.map((r) => (r.id === rideId ? { ...r, status: 'cancelled' as const } : r)) }
-        })
-        return { ok: true, value: n }
+      saveRide: async (ride) => {
+        const org = get().organizers.find((o) => o.ownerId === me())
+        if (!org) return { ok: false, code: 'forbidden', error: 'Create an organizer profile first.' }
+        const existing = get().rides.find((r) => r.id === ride.id)
+        try {
+          const saved = await api.saveTour({ ...ride, organizerId: org.id }, existing)
+          set((s) => ({ rides: replaceRide(s.rides, saved) }))
+          return ok(saved)
+        } catch (e) {
+          // Part of an edit may have been saved before the failing step; reload so the screen shows the truth.
+          if (existing) void api.fetchRide(existing.id).then((r) => r && set((s) => ({ rides: replaceRide(s.rides, r) })), () => {})
+          return fail(e)
+        }
       },
 
-      setSeats: (rideId, depId, seats) => {
-        const user = session()
-        const ride = get().customRides.find((r) => r.id === rideId)
-        if (!user || !ride || ride.ownerId !== user) return { ok: false, code: 'forbidden', error: 'You can only manage your own rides.' }
-        const r = setDepartureSeats(ride, get().bookings, depId, seats)
-        if (r.ok) set((s) => ({ customRides: s.customRides.map((x) => (x.id === rideId ? r.value : x)) }))
-        return r
+      cancelRide: async (rideId) => {
+        try {
+          const n = await api.cancelTour(rideId)
+          await get().refresh()
+          return ok(n)
+        } catch (e) {
+          return fail(e)
+        }
       },
 
-      reset: () => set({ bookings: seedBookings(), wishlist: [], recent: [], organizers: [], customRides: [] }),
+      setSeats: async (rideId, depId, seats) => {
+        if (!Number.isInteger(seats) || seats < 1 || seats > 60) return { ok: false, code: 'bad-capacity', error: 'Capacity must be between 1 and 60.' }
+        try {
+          await api.setSeats(depId, seats)
+          const ride = await api.fetchRide(rideId)
+          if (ride) set((s) => ({ rides: replaceRide(s.rides, ride) }))
+          return ok(true as const)
+        } catch (e) {
+          return fail(e)
+        }
+      },
+
+      reset: () => set({ rides: [], organizers: [], bookings: [], status: 'idle' }),
     }),
-    { name: 'bikerspot-bookings-v1', partialize: (s) => ({ bookings: s.bookings, wishlist: s.wishlist, recent: s.recent, organizers: s.organizers, customRides: s.customRides }) },
+    {
+      name: 'bikerspot-bookings-v1',
+      // v2: tours and bookings moved to the backend. Drop the old sample bookings, organizers and rides kept on the device.
+      version: 2,
+      migrate: (old) => {
+        const o = (old ?? {}) as { wishlist?: string[]; recent?: string[] }
+        return { wishlist: o.wishlist ?? [], recent: o.recent ?? [] } as unknown as BookingState
+      },
+      partialize: (s) => ({ wishlist: s.wishlist, recent: s.recent }),
+    },
   ),
 )
 
-export const useAllRides = () => {
-  const custom = useBookingStore((s) => s.customRides)
-  return [...custom, ...SAMPLE_RIDES]
+/** Tours this rider can see (active ones, plus their own and ones they booked), loading them on first use. */
+export const useAllRides = () => useBookingStore((s) => s.rides)
+export const useMyOrganizer = () => {
+  const userId = useStore((s) => s.userId)
+  return useBookingStore((s) => s.organizers.find((o) => o.ownerId === userId))
 }
-export const allOrganizers = (custom: Organizer[]) => [...SAMPLE_ORGANIZERS, ...custom]
+
+/** Reload Book Rides data whenever a different rider signs in. */
+let lastUser: string | null = null
+useStore.subscribe((s) => {
+  if (s.userId === lastUser) return
+  lastUser = s.userId
+  useBookingStore.getState().reset()
+  if (s.userId) void useBookingStore.getState().load(true)
+})

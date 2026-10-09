@@ -7,8 +7,8 @@ import { useStore } from '../../store'
 import { mockProvider } from '../payment.ts'
 import { EXPERIENCE, MAX_RIDERS_PER_BOOKING, daysUntil, experienceLabel, quote, validateParticipant } from '../service.ts'
 import { useAllRides, useBookingStore } from '../store.ts'
-import type { ExperienceId, Participant, Ride } from '../types.ts'
-import { BookPage, daysAway, durationLabel, fmtDay, hueFor, inr, useDepartureLeft, useOrganizer } from '../ui.tsx'
+import type { Departure, ExperienceId, Participant, Ride } from '../types.ts'
+import { BookPage, Loading, daysAway, durationLabel, fmtDay, hueFor, inr, useDepartureLeft, useOrganizer } from '../ui.tsx'
 
 const STEPS = ['Ride details', 'Rider information', 'Summary', 'Payment'] as const
 
@@ -17,7 +17,9 @@ const blank = (): Participant => ({ fullName: '', age: NaN, phone: '', email: ''
 export default function BookFlowPage() {
   const { id } = useParams()
   const rides = useAllRides()
+  const status = useBookingStore((s) => s.status)
   const ride = rides.find((r) => r.id === id)
+  if (status !== 'ready') return <BookPage title="Book your ride"><Loading>{null}</Loading></BookPage>
   if (!ride || ride.status !== 'active') {
     return <BookPage title="Ride unavailable" back={{ to: '/book-rides', label: 'All rides' }}><div className="card p-10 text-center text-sm text-mute">This ride can’t be booked right now. <Link to="/book-rides" className="font-semibold text-accent hover:underline">Browse rides</Link></div></BookPage>
   }
@@ -28,7 +30,7 @@ function Flow({ ride }: { ride: Ride }) {
   const nav = useNavigate()
   const [sp] = useSearchParams()
   const profile = useStore((s) => s.profile)
-  const session = useStore((s) => s.session)!
+  const userId = useStore((s) => s.userId)
   const garage = useStore((s) => s.garage)
   const book = useBookingStore((s) => s.book)
   const org = useOrganizer(ride.organizerId)
@@ -36,8 +38,8 @@ function Flow({ ride }: { ride: Ride }) {
   const [step, setStep] = useState(0)
   const [depId, setDepId] = useState(upcoming.find((d) => d.id === sp.get('departure'))?.id ?? upcoming[0]?.id ?? '')
   const dep = upcoming.find((d) => d.id === depId)
-  const mineHere = useBookingStore((s) => s.bookings.find((b) => b.userId === session && b.status === 'confirmed' && b.departureId === depId))
-  const left = useDepartureLeft(dep ?? { id: 'none', date: '', seatsTotal: 0, reserved: 0 })
+  const mineHere = useBookingStore((s) => s.bookings.find((b) => b.userId === userId && b.status === 'confirmed' && b.departureId === depId))
+  const left = useDepartureLeft(dep)
   const cap = Math.max(1, Math.min(ride.maxPerBooking, MAX_RIDERS_PER_BOOKING, left))
   const [count, setCount] = useState(Math.max(1, Math.min(Number(sp.get('riders')) || 1, cap)))
   const n = Math.min(count, cap)
@@ -78,8 +80,8 @@ function Flow({ ride }: { ride: Ride }) {
     const provider = mockProvider(outcome)
     const charge = await provider.charge({ amount: q.total, currency: 'INR', idempotencyKey: key.current, description: ride.title })
     if (!charge.ok) { setPayErr(charge.error); setPaying(false); return }
-    // Booking is created only after the payment succeeds, and the rules are re-checked atomically in the store.
-    const res = book({ userId: session, rideId: ride.id, departureId: dep.id, riders: list, addons, idempotencyKey: key.current, payment: { mode: 'mock', transactionId: charge.transactionId } })
+    // The booking is created only after the payment succeeds; the backend re-checks seats, rules and price atomically.
+    const res = await book({ departureId: dep.id, riders: list, addons, idempotencyKey: key.current, payment: { mode: 'mock', transactionId: charge.transactionId } })
     if (!res.ok) { setPayErr(`${res.error} (Mock payment ${charge.transactionId} would be refunded automatically.)`); setPaying(false); return }
     nav(`/book-rides/bookings/${res.value.booking.ref}?new=1`, { replace: true })
   }
@@ -186,11 +188,11 @@ function Flow({ ride }: { ride: Ride }) {
             <div className="space-y-5">
               <h2 className="text-lg font-extrabold">Booking summary</h2>
               <dl className="grid gap-3 text-sm sm:grid-cols-2">
-                <S k="Ride" v={ride.title} /><S k="Organizer" v={`${org?.name ?? ''}${org?.sample ? ' (sample)' : ''}`} />
+                <S k="Ride" v={ride.title} /><S k="Organizer" v={org?.name ?? ''} />
                 <S k="Departure" v={`${fmtDay(dep.date)} · ${durationLabel(ride)}`} /><S k="Riders" v={list.map((r) => r.fullName).join(', ')} />
               </dl>
               <PriceBreakdown q={q} />
-              <p className="text-xs text-mute">Totals are recalculated on confirmation. Cancellation: full refund {ride.policy.fullRefundDays}+ days before departure, {ride.policy.partialPct}% from {ride.policy.partialDays} days.</p>
+              <p className="text-xs text-mute">The final price is calculated by BikerSpot when you confirm. Cancellation: full refund {ride.policy.fullRefundDays}+ days before departure, {ride.policy.partialPct}% from {ride.policy.partialDays} days.</p>
               <div className="flex justify-between"><button className="btn btn-ghost" onClick={() => setStep(1)}>Back</button><button className="btn btn-primary !px-7" onClick={() => setStep(3)}>Proceed to payment</button></div>
             </div>
           )}
@@ -199,7 +201,7 @@ function Flow({ ride }: { ride: Ride }) {
             <div className="space-y-5">
               <div className="flex items-start gap-3 rounded-xl border border-[#e8c97a] bg-[#fbf3de] p-4 text-sm text-[#6b4d0a]">
                 <FlaskConical size={18} className="mt-0.5 shrink-0" />
-                <div><strong>Mock checkout — development only.</strong> No payment gateway is configured. Nothing will be charged and no real payment is processed; the confirmation is a simulated booking.</div>
+                <div><strong>Mock checkout.</strong> No payment gateway is connected yet, so nothing is charged. Your booking and seat are real and the organizer will see it.</div>
               </div>
               <h2 className="text-lg font-extrabold">Payment</h2>
               <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Payment method (mock)">
@@ -249,7 +251,7 @@ export function PriceBreakdown({ q }: { q: ReturnType<typeof quote> }) {
   )
 }
 
-function DepartureOption({ dep, selected, onSelect }: { dep: { id: string; date: string; seatsTotal: number; reserved: number }; selected: boolean; onSelect: () => void }) {
+function DepartureOption({ dep, selected, onSelect }: { dep: Departure; selected: boolean; onSelect: () => void }) {
   const left = useDepartureLeft(dep)
   return (
     <button onClick={onSelect} disabled={left === 0} aria-pressed={selected} className={`rounded-xl border p-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${selected ? 'border-accent bg-[#f3e8da]' : 'border-line bg-white hover:bg-surface-2'}`}>

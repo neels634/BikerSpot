@@ -4,8 +4,8 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, Award, CalendarDays, Library, Route as RouteIcon, Ticket } from 'lucide-react'
 import { collections, destById, routes } from '../../data/destinations.ts'
-import { useAllRides } from '../../booking/store.ts'
-import { SampleBadge, durationLabel, inr } from '../../booking/ui.tsx'
+import { useAllRides, useBookingStore } from '../../booking/store.ts'
+import { durationLabel, inr } from '../../booking/ui.tsx'
 import type { Ride } from '../../booking/types.ts'
 import { deriveStamps, useStore } from '../../store.ts'
 import type { Plan } from '../types.ts'
@@ -42,6 +42,8 @@ function useLibraryOptions(start: string, dest: string | undefined) {
 
 export function Connect({ plan, wantsOrganized }: { plan: Plan; wantsOrganized: boolean }) {
   const rides = useAllRides()
+  const loadTours = useBookingStore((s) => s.load)
+  useEffect(() => { if (wantsOrganized) void loadTours() }, [wantsOrganized, loadTours])
   const tours = matchingTours(plan, rides)
   const stampRides = useStore((s) => s.rides)
   const have = new Set(deriveStamps(stampRides).map((x) => x.destId))
@@ -63,12 +65,12 @@ export function Connect({ plan, wantsOrganized }: { plan: Plan; wantsOrganized: 
             <Link to="/book-rides" className="flex items-center gap-1 text-sm font-semibold text-accent hover:underline">Browse all in Book Rides <ArrowRight size={14} /></Link>
           </div>
           {tours.length === 0 ? (
-            <p className="text-sm text-mute">No sample tours in Book Rides match these places. You can still browse all organized rides there.</p>
+            <p className="text-sm text-mute">No organized rides in Book Rides match these places yet. You can still browse all organized rides there.</p>
           ) : (
             <div className="grid gap-3 md:grid-cols-3">
               {tours.map((r) => (
                 <Link key={r.id} to={`/book-rides/${r.id}`} className="rounded-xl border border-line bg-surface p-3 transition-colors hover:border-accent/50">
-                  <div className="flex items-center justify-between gap-2"><span className="text-xs text-mute">{r.from} → {r.destination}</span>{r.sample && <SampleBadge />}</div>
+                  <div className="flex items-center justify-between gap-2"><span className="text-xs text-mute">{r.from} → {r.destination}</span></div>
                   <div className="mt-1 font-bold leading-snug">{r.title}</div>
                   <div className="mt-1.5 flex flex-wrap gap-x-3 text-xs text-mute"><span className="flex items-center gap-1"><RouteIcon size={12} /> {r.km} km</span><span className="flex items-center gap-1"><CalendarDays size={12} /> {durationLabel(r)}</span><span>from {inr(r.basePrice)}</span></div>
                 </Link>

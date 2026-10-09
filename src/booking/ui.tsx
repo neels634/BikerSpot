@@ -1,8 +1,8 @@
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
-import { CalendarDays, Clock, FlaskConical, Heart, MapPin, Mountain, Route as RouteIcon, Star, Users } from 'lucide-react'
+import { CalendarDays, Clock, FlaskConical, Heart, Loader2, MapPin, Mountain, RefreshCw, Route as RouteIcon, Users } from 'lucide-react'
 import { Hero } from '../components/ui'
-import { SAMPLE_ORGANIZERS, SAMPLE_DISCLAIMER } from './data.ts'
+import { PAYMENT_NOTE } from './data.ts'
 import { daysUntil, nextDeparture, seatsLeft } from './service.ts'
 import { useBookingStore } from './store.ts'
 import type { Departure, Organizer, Ride } from './types.ts'
@@ -14,36 +14,47 @@ export const durationLabel = (r: Ride) => (r.days === 1 ? '1 day' : `${r.days} d
 export const hueFor = (r: Ride) => (r.categories[0] === 'coastal' ? 195 : r.categories[0] === 'mountain' ? 215 : r.categories[0] === 'night' ? 250 : r.categories[0] === 'offroad' ? 95 : 28)
 
 export function useOrganizer(id: string): Organizer | undefined {
-  const custom = useBookingStore((s) => s.organizers)
-  return [...SAMPLE_ORGANIZERS, ...custom].find((o) => o.id === id)
+  return useBookingStore((s) => s.organizers.find((o) => o.id === id))
 }
 
-/** Next open departure and its live seat count (computed from every confirmed booking). */
+/** Next open departure and its seat count (counted by the backend from confirmed bookings). */
 export function useRideStatus(ride: Ride) {
-  const bookings = useBookingStore((s) => s.bookings)
-  const now = Date.now()
-  const next = nextDeparture(ride, now)
-  const left = next ? seatsLeft(next, bookings) : 0
+  const next = nextDeparture(ride, Date.now())
+  const left = next ? seatsLeft(next) : 0
   return { next, left, soldOut: !next || left === 0 }
 }
-export function useDepartureLeft(dep: Departure) {
-  const bookings = useBookingStore((s) => s.bookings)
-  return seatsLeft(dep, bookings)
-}
+export const useDepartureLeft = (dep: Departure | undefined) => (dep ? seatsLeft(dep) : 0)
 
-export const SampleBadge = ({ children = 'Sample data', className = '' }: { children?: ReactNode; className?: string }) => (
-  <span className={`tag bg-[#fbf0d6] text-[#8a5d00] ${className}`}><FlaskConical size={10} /> {children}</span>
-)
-
-export function SampleBanner() {
+/** Mock-payment notice: tours and bookings are real, money is not. */
+export function PaymentBanner() {
   return (
     <div className="flex items-start gap-2 rounded-xl border border-white/10 bg-night-2 px-3.5 py-2.5 text-xs text-white/70">
-      <FlaskConical size={14} className="mt-0.5 shrink-0 text-accent-2" /> {SAMPLE_DISCLAIMER}
+      <FlaskConical size={14} className="mt-0.5 shrink-0 text-accent-2" /> {PAYMENT_NOTE}
     </div>
   )
 }
 
+/** Shown while tours load, or when loading failed. Renders children once data is ready. */
+export function Loading({ children }: { children: ReactNode }) {
+  const status = useBookingStore((s) => s.status)
+  const load = useBookingStore((s) => s.load)
+  if (status === 'ready') return <>{children}</>
+  if (status === 'error') {
+    return (
+      <div className="card grid place-items-center gap-2 px-6 py-14 text-center">
+        <div className="font-bold">Couldn’t load rides</div>
+        <p className="text-sm text-mute">Check your connection and try again.</p>
+        <button className="btn btn-ghost" onClick={() => void load(true)}><RefreshCw size={14} /> Try again</button>
+      </div>
+    )
+  }
+  return <div className="card grid place-items-center px-6 py-14" role="status" aria-label="Loading rides"><Loader2 size={26} className="animate-spin text-accent" /></div>
+}
+
 export function BookNav() {
+  // Every Book Rides page renders this, so it is where the tour data gets loaded.
+  const load = useBookingStore((s) => s.load)
+  useEffect(() => { void load() }, [load])
   const tabs = [
     { to: '/book-rides', label: 'Discover', end: true },
     { to: '/book-rides/bookings', label: 'My Bookings' },
@@ -96,7 +107,6 @@ export function RideCard({ ride, compact }: { ride: Ride; compact?: boolean }) {
         </Link>
         <div className="absolute left-3 top-3 flex gap-1.5">
           <span className={`tag ${diffTone}`}><Mountain size={10} /> {ride.difficulty}</span>
-          {ride.sample && <SampleBadge />}
         </div>
         <button
           onClick={() => toggle(ride.id)} aria-pressed={wished} aria-label={wished ? 'Remove from saved rides' : 'Save ride'}
@@ -114,8 +124,8 @@ export function RideCard({ ride, compact }: { ride: Ride; compact?: boolean }) {
           <span className="flex items-center gap-1.5"><CalendarDays size={14} /> {next ? fmtShort(next.date) : 'No dates'}</span>
         </div>
         <div className="mt-2 flex items-center justify-between gap-2 text-xs text-mute">
-          <span className="truncate">by <strong className="text-ink">{org?.name ?? 'Organizer'}</strong>{org?.sample && ' (sample)'}</span>
-          {ride.rating ? <span className="flex shrink-0 items-center gap-1"><Star size={12} className="fill-accent-2 text-accent-2" /> {ride.rating.avg.toFixed(1)} ({ride.rating.count}) <span className="text-[10px]">sample</span></span> : <span className="shrink-0">No reviews yet</span>}
+          <span className="truncate">by <strong className="text-ink">{org?.name ?? 'Organizer'}</strong></span>
+          <span className="shrink-0">No reviews yet</span>
         </div>
         <div className="mt-auto flex items-end justify-between gap-3 pt-4">
           <div>
@@ -133,7 +143,7 @@ export function RideCard({ ride, compact }: { ride: Ride; compact?: boolean }) {
   )
 }
 
-/** Schematic ordered list of stops. Deliberately not a map: the sample routes have no real coordinates. */
+/** Schematic ordered list of stops. Deliberately not a map: organizer-entered stops have no coordinates. */
 export function StopChain({ stops }: { stops: { name: string }[] }) {
   return (
     <ol className="flex flex-wrap items-center gap-y-2 text-sm">

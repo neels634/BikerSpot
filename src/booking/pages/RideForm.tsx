@@ -5,9 +5,9 @@ import { PHOTO_CREDITS } from '../../data/photos'
 import { useStore } from '../../store'
 import { CATEGORIES } from '../data.ts'
 import { EXPERIENCE, daysUntil } from '../service.ts'
-import { useBookingStore } from '../store.ts'
+import { useBookingStore, useMyOrganizer } from '../store.ts'
 import type { Addon, CategoryId, DayPlan, Difficulty, ExperienceId, Ride } from '../types.ts'
-import { BookPage } from '../ui.tsx'
+import { BookPage, Loading } from '../ui.tsx'
 
 const uid = () => Math.random().toString(36).slice(2, 8)
 const lines = (s: string) => s.split('\n').map((x) => x.trim()).filter(Boolean)
@@ -18,11 +18,13 @@ const emptyDay = (): DayRow => ({ title: '', from: '', to: '', km: '', departure
 
 export default function RideFormPage() {
   const { id } = useParams()
-  const session = useStore((s) => s.session)!
-  const org = useBookingStore((s) => s.organizers.find((o) => o.ownerId === session))
-  const existing = useBookingStore((s) => s.customRides.find((r) => r.id === id))
+  const userId = useStore((s) => s.userId)
+  const org = useMyOrganizer()
+  const status = useBookingStore((s) => s.status)
+  const existing = useBookingStore((s) => s.rides.find((r) => r.id === id))
+  if (status !== 'ready') return <BookPage title={id ? 'Edit ride' : 'Create a ride'} back={{ to: '/book-rides/organizer', label: 'Organizer' }}><Loading>{null}</Loading></BookPage>
   if (!org) return <BookPage title="Create a ride" back={{ to: '/book-rides/organizer', label: 'Organizer' }}><div className="card p-10 text-center text-sm text-mute">Create an organizer profile first. <Link to="/book-rides/organizer" className="font-semibold text-accent hover:underline">Go to organizer dashboard</Link></div></BookPage>
-  if (id && (!existing || existing.ownerId !== session)) return <BookPage title="Ride not found" back={{ to: '/book-rides/organizer', label: 'Organizer' }}><div className="card p-10 text-center text-sm text-mute">You can only edit rides you created.</div></BookPage>
+  if (id && (!existing || existing.ownerId !== userId)) return <BookPage title="Ride not found" back={{ to: '/book-rides/organizer', label: 'Organizer' }}><div className="card p-10 text-center text-sm text-mute">You can only edit rides you created.</div></BookPage>
   return <Form key={existing?.id ?? 'new'} existing={existing} />
 }
 
@@ -62,6 +64,7 @@ function Form({ existing }: { existing?: Ride }) {
   const [images, setImages] = useState<string[]>(e?.images ?? [])
   const [errs, setErrs] = useState<string[]>([])
   const [imgErr, setImgErr] = useState('')
+  const [saving, setSaving] = useState(false)
 
   const upload = (f?: File) => {
     if (!f) return
@@ -82,7 +85,7 @@ function Form({ existing }: { existing?: Ride }) {
     img.src = URL.createObjectURL(f)
   }
 
-  const submit = (ev: React.FormEvent) => {
+  const submit = async (ev: React.FormEvent) => {
     ev.preventDefault()
     const problems: string[] = []
     const num = (s: string) => Number(s)
@@ -109,17 +112,19 @@ function Form({ existing }: { existing?: Ride }) {
 
     const itinerary: DayPlan[] = itin.map((d, i) => ({ day: i + 1, title: d.title.trim(), from: d.from.trim() || from.trim(), to: d.to.trim() || destination.trim(), km: num(d.km) || 0, departure: d.departure || '07:00', stops: d.stops.split(',').map((s) => s.trim()).filter(Boolean), overnight: d.overnight.trim() || undefined }))
     const ride: Ride = {
-      id: e?.id ?? `custom-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 30)}-${uid()}`,
+      id: e?.id ?? '', // a new ride gets its id from the backend
       title: title.trim(), destination: destination.trim(), from: from.trim(), stops: stopNames.map((name) => ({ name })), categories: cats, km: num(km), days: num(days), difficulty,
-      basePrice: Math.round(num(price)), organizerId: e?.organizerId ?? '', soloFriendly: solo, groupBookings: group, maxPerBooking: Math.min(6, Math.max(1, num(maxPer) || 1)), minExperience: minExp,
+      basePrice: Math.round(num(price)), organizerId: e?.organizerId ?? '', ownerId: e?.ownerId ?? '', soloFriendly: solo, groupBookings: group, maxPerBooking: Math.min(6, Math.max(1, num(maxPer) || 1)), minExperience: minExp,
       description: description.trim(), experienceNote: expNote.trim() || 'See the ride description.', bikeTypes: bikeTypes.trim() || 'Any road-legal motorcycle', roads: roads.trim() || 'Not specified', season: season.trim() || 'Not specified',
       inclusions: lines(inc), exclusions: lines(exc), gear: lines(gear), safety: lines(safety), itinerary,
       addons: addons.filter((a) => a.name.trim() && num(a.price) > 0).map((a) => ({ id: a.id, name: a.name.trim(), description: a.unit === 'rider' ? 'Per rider' : 'Per booking', price: Math.round(num(a.price)), unit: a.unit })),
       policy: { fullRefundDays: num(fullDays), partialDays: num(partDays), partialPct: Math.min(100, Math.max(0, num(partPct))) },
-      images, departures: deps.map((d) => ({ id: d.id, date: d.date, seatsTotal: num(d.seats), reserved: e?.departures.find((x) => x.id === d.id)?.reserved ?? 0 })),
-      rating: null, sample: false, status: 'active',
+      images, departures: deps.map((d) => ({ id: d.id, date: d.date, seatsTotal: num(d.seats), booked: e?.departures.find((x) => x.id === d.id)?.booked ?? 0 })),
+      status: 'active',
     }
-    const r = save(ride)
+    setSaving(true)
+    const r = await save(ride)
+    setSaving(false)
     if (!r.ok) return setErrs([r.error])
     nav('/book-rides/organizer')
   }
@@ -169,7 +174,7 @@ function Form({ existing }: { existing?: Ride }) {
           {imgErr && <p role="alert" className="mt-1 text-xs text-bad">{imgErr}</p>}
           <div className="mt-3 text-xs font-semibold text-mute">Or pick from the BikerSpot photo library</div>
           <div className="no-scrollbar mt-1.5 flex gap-2 overflow-x-auto pb-1">{LIBRARY.map((src) => <button type="button" key={src} disabled={images.includes(src) || images.length >= 4} onClick={() => setImages([...images, src])} className="h-14 w-20 shrink-0 overflow-hidden rounded-md border border-line disabled:opacity-40" aria-label="Add library photo"><img src={src} alt="" className="h-full w-full object-cover" loading="lazy" /></button>)}</div>
-          <p className="mt-1 text-[11px] text-mute">Images are resized in the browser and stored locally in this prototype.</p>
+          <p className="mt-1 text-[11px] text-mute">Uploaded images are resized to 900 px in your browser before saving.</p>
         </Sec>
 
         <Sec title="Departures and seats">
@@ -236,7 +241,7 @@ function Form({ existing }: { existing?: Ride }) {
           </div>
         </Sec>
 
-        <div className="flex justify-end gap-2"><Link to="/book-rides/organizer" className="btn btn-ghost">Cancel</Link><button className="btn btn-primary !px-7">{e ? 'Save changes' : 'Publish ride'}</button></div>
+        <div className="flex justify-end gap-2"><Link to="/book-rides/organizer" className="btn btn-ghost">Cancel</Link><button className="btn btn-primary !px-7" disabled={saving}>{saving ? 'Saving…' : e ? 'Save changes' : 'Publish ride'}</button></div>
       </form>
     </BookPage>
   )

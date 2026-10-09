@@ -7,7 +7,7 @@ import { destById } from '../../data/destinations'
 import type { Route } from '../../data/types'
 import { daysUntil, experienceLabel, quote } from '../service.ts'
 import { useAllRides, useBookingStore } from '../store.ts'
-import { BookPage, RideCard, SampleBadge, StopChain, daysAway, durationLabel, fmtDay, fmtShort, hueFor, inr, useDepartureLeft, useOrganizer } from '../ui.tsx'
+import { BookPage, Loading, RideCard, StopChain, daysAway, durationLabel, fmtDay, fmtShort, hueFor, inr, useDepartureLeft, useOrganizer } from '../ui.tsx'
 import type { Departure, Ride } from '../types.ts'
 
 export default function RideDetailPage() {
@@ -15,7 +15,9 @@ export default function RideDetailPage() {
   const rides = useAllRides()
   const ride = rides.find((r) => r.id === id)
   const viewed = useBookingStore((s) => s.viewed)
+  const status = useBookingStore((s) => s.status)
   useEffect(() => { if (ride) viewed(ride.id) }, [ride?.id])
+  if (status !== 'ready') return <BookPage title="Ride" back={{ to: '/book-rides', label: 'All rides' }}><Loading>{null}</Loading></BookPage>
   if (!ride) {
     return (
       <BookPage title="Ride not found" back={{ to: '/book-rides', label: 'All rides' }}>
@@ -45,7 +47,7 @@ function Detail({ ride, all }: { ride: Ride; all: Ride[] }) {
 
   return (
     <BookPage title={ride.title} back={{ to: '/book-rides', label: 'All rides' }} sub={`${ride.from} → ${ride.destination}`}
-      right={<div className="flex gap-2">{ride.sample && <SampleBadge>Sample ride</SampleBadge>}<button onClick={() => toggleWish(ride.id)} aria-pressed={wished} className={`btn !py-1.5 ${wished ? 'btn-primary' : 'btn-ghost'}`}><Heart size={14} fill={wished ? 'currentColor' : 'none'} /> {wished ? 'Saved' : 'Save'}</button></div>}>
+      right={<div className="flex gap-2">{ride.status === 'cancelled' && <span className="tag bg-[#fbe9e9] text-bad">Cancelled by organizer</span>}<button onClick={() => toggleWish(ride.id)} aria-pressed={wished} className={`btn !py-1.5 ${wished ? 'btn-primary' : 'btn-ghost'}`}><Heart size={14} fill={wished ? 'currentColor' : 'none'} /> {wished ? 'Saved' : 'Save'}</button></div>}>
       {/* gallery */}
       <div className="grid gap-2 md:grid-cols-[1fr_180px]">
         <Hero hue={hueFor(ride)} photo={images[img]} className="h-64 rounded-xl sm:h-96"><span className="absolute bottom-3 left-3 flex items-center gap-1.5 rounded-full bg-black/45 px-3 py-1 text-xs font-semibold text-white backdrop-blur"><MapPin size={13} /> {ride.destination}</span></Hero>
@@ -125,25 +127,24 @@ function Detail({ ride, all }: { ride: Ride; all: Ride[] }) {
               <li className="flex justify-between gap-3"><span>{ride.policy.partialDays}–{ride.policy.fullRefundDays - 1} days before</span><strong>{ride.policy.partialPct}% refund</strong></li>
               <li className="flex justify-between gap-3"><span>Less than {ride.policy.partialDays} days before</span><strong>No refund</strong></li>
             </ul>
-            <p className="mt-2 text-[11px] text-mute">Prototype: refunds are simulated and no money moves.</p>
+            <p className="mt-2 text-[11px] text-mute">Refunds follow this policy automatically. Payments are a mock checkout for now, so no money moves.</p>
           </Card>
 
           <Card title="Organizer">
             <div className="flex items-start gap-3">
               <Avatar username={org?.id ?? 'x'} size={48} />
               <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2"><div className="text-base font-extrabold">{org?.name}</div>{org?.sample && <SampleBadge>Sample organizer</SampleBadge>}</div>
+                <div className="flex flex-wrap items-center gap-2"><div className="text-base font-extrabold">{org?.name}</div></div>
                 <p className="mt-1 text-sm text-mute">{org?.description}</p>
-                <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-mute"><span>{org?.yearsExperience} yrs experience</span>{org?.sample && <span>{org.ridesHosted}+ rides hosted (sample figure)</span>}<span>Based in {org?.base}</span></div>
-                <p className="mt-2 text-[11px] text-mute">Operator verification isn’t implemented in this prototype, so no “verified” status is shown.</p>
+                <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-mute"><span>{org?.yearsExperience} yrs experience</span>{org?.base && <span>Based in {org.base}</span>}{org?.contact && <span>Contact: {org.contact}</span>}</div>
+                <p className="mt-2 text-[11px] text-mute">Organizers aren’t verified by BikerSpot yet, so no “verified” status is shown.</p>
                 <div className="mt-2 text-xs"><span className="font-semibold">Other rides:</span> {all.filter((r) => r.organizerId === ride.organizerId && r.id !== ride.id).map((r) => <Link key={r.id} to={`/book-rides/${r.id}`} className="mr-3 text-accent hover:underline">{r.title}</Link>)}{!all.some((r) => r.organizerId === ride.organizerId && r.id !== ride.id) && 'None yet'}</div>
               </div>
             </div>
           </Card>
 
           <Card title="Reviews">
-            {ride.rating ? <p className="mb-2 flex items-center gap-1.5 text-sm"><Star size={15} className="fill-accent-2 text-accent-2" /> <strong>{ride.rating.avg.toFixed(1)}</strong> from {ride.rating.count} riders <SampleBadge>Sample rating</SampleBadge></p> : null}
-            <p className="text-sm text-mute">No written reviews yet. Reviews open to riders with a completed booking on this ride.</p>
+            <p className="text-sm text-mute">No reviews yet. Reviews will open to riders with a completed booking on this ride.</p>
           </Card>
 
           {similar.length > 0 && (
@@ -165,7 +166,7 @@ function BookingPanel({ ride, departures }: { ride: Ride; departures: Departure[
   const [depId, setDepId] = useState(departures[0]?.id ?? '')
   const [riders, setRiders] = useState(1)
   const dep = departures.find((d) => d.id === depId)
-  const left = useDepartureLeft(dep ?? { id: 'none', date: '', seatsTotal: 0, reserved: 0 })
+  const left = useDepartureLeft(dep)
   const max = Math.max(1, Math.min(ride.maxPerBooking, left))
   const n = Math.min(riders, max)
   const q = useMemo(() => quote(ride, n, {}), [ride, n])
@@ -197,7 +198,7 @@ function BookingPanel({ ride, departures }: { ride: Ride; departures: Departure[
               <Row k="GST (5%)" v={inr(q.gst)} />
               <div className="flex justify-between border-t border-line pt-2 text-base font-extrabold"><dt>Total</dt><dd>{inr(q.total)}</dd></div>
             </dl>
-            <p className="mt-1 text-[11px] text-mute">Add-ons are chosen at checkout. Fee rates are sample values.</p>
+            <p className="mt-1 text-[11px] text-mute">Add-ons are chosen at checkout. The final price is confirmed by BikerSpot when you book.</p>
             <button className="btn btn-primary mt-4 w-full !py-3" disabled={sold} onClick={() => nav(`/book-rides/${ride.id}/book?departure=${depId}&riders=${n}`)}>{sold ? 'Sold out' : 'Book Now'}</button>
           </>
         )}
