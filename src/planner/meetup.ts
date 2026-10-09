@@ -2,7 +2,7 @@
 // Pure and deterministic (same sample-data/estimate basis as engine.ts). Disruptions are SIMULATED events the rider triggers;
 // in production they would come from live weather and road-closure feeds, and the same replan() would consume them.
 import { destById, destinations } from '../data/destinations.ts'
-import { BIKE_CLASSES, EXPERIENCE, RUGGED_PLACES, bikeClassLabel, interestLabel, traitsOf } from './catalog.ts'
+import { BIKE_CLASSES, EXPERIENCE, PLANNER_EXCLUDED, RUGGED_PLACES, bikeClassLabel, interestLabel, traitsOf } from './catalog.ts'
 import { fmtClock, minutesOf } from './engine.ts'
 import { hoursLabel } from './format.ts'
 import { leg, resolvePlace } from './geo.ts'
@@ -55,7 +55,7 @@ export const MAX_MEET_RIDERS = MAX_RIDERS
 const roundMin = (h: number) => Math.round((h * 60) / 5) * 5
 const rangeOf = (c: BikeClass) => Math.round((BIKE_CLASSES.find((b) => b.id === c)?.rangeKm ?? 250) * 0.7)
 const capOf = (e: Experience) => EXPERIENCE.find((x) => x.id === e)?.ridingCapHours ?? 5.5
-const unsuitable = new Set(['matheran', ...RUGGED_PLACES])
+const unsuitable = new Set(['matheran', ...RUGGED_PLACES, ...PLANNER_EXCLUDED])
 
 interface Ctx { input: MeetInput; starts: string[]; meet: number }
 

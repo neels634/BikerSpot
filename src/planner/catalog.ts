@@ -1,5 +1,6 @@
 // Option lists for the preference form and the curated place metadata the prototype planner reasons over.
 import type { BikeClass, DestMode, DistanceId, DurationId, Experience, GroupMode, InterestId, RoadPrefId } from './types.ts'
+import { LIBRARY_FUEL_TOWNS, LIBRARY_PLACE_NOTES, LIBRARY_TRAITS, PLACE_META } from '../data/library/places.ts'
 
 export const DEST_MODES: { id: DestMode; label: string; hint: string }[] = [
   { id: 'specific', label: 'Specific destination', hint: 'e.g. Pune to Lonavala' },
@@ -121,17 +122,27 @@ export const PLACE_TRAITS: Record<string, InterestId[]> = {
   ellora: ['history', 'photo'],
   lonar: ['lake', 'hidden', 'history'],
   tadoba: ['forest', 'hidden'],
+  // 104 places from the 1,000-route library: traits derived from place type (see data/library/places.ts).
+  ...LIBRARY_TRAITS,
 }
 export const traitsOf = (destId: string): InterestId[] => PLACE_TRAITS[destId] ?? []
+
+/**
+ * Places the planner never picks on its own; still valid as an explicit start/destination and in the route library.
+ * A ferry point is not a ride stop, and region-level pins share coordinates with a neighbouring place.
+ */
+export const PLANNER_EXCLUDED = new Set(['elephanta-ferry-point', ...Object.entries(PLACE_META).filter(([, m]) => m.conf === 'region').map(([id]) => id)])
 
 /** Places rugged enough that a road-biased bike or a beginner should treat the last stretch with caution. */
 export const RUGGED_PLACES = new Set(['rajmachi', 'harishchandragad'])
 
 /** Larger towns where fuel is normally available. General knowledge, not verified station data. */
-export const FUEL_TOWNS = new Set(['pune', 'mumbai', 'nashik', 'kolhapur', 'lonavala', 'mahabaleshwar', 'panchgani', 'alibag', 'igatpuri'])
+export const FUEL_TOWNS = new Set(['pune', 'mumbai', 'nashik', 'kolhapur', 'lonavala', 'mahabaleshwar', 'panchgani', 'alibag', 'igatpuri', ...LIBRARY_FUEL_TOWNS])
 
 /** Places that are vehicle-restricted or otherwise need special handling. */
 export const PLACE_NOTES: Record<string, string> = {
+  // Route-library notes first (approximate locations, trek bases, interstate) so the hand-written ones below win.
+  ...LIBRARY_PLACE_NOTES,
   matheran: 'Vehicle-free hill town — park at Dasturi Naka and continue on foot or by the local transport.',
   kaas: 'Seasonal flower bloom (usually Aug–Sep); entry rules apply during the season.',
   rajmachi: 'The final stretch is rugged — a road-biased bike may need to stop short.',

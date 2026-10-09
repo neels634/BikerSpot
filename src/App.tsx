@@ -18,6 +18,11 @@ import OrganizerPage from './booking/pages/Organizer'
 import RideFormPage from './booking/pages/RideForm'
 
 const PosterPage = lazy(() => import('./pages/Poster'))
+// Route library (1,000 routes) is lazy-loaded so its data stays out of the main bundle.
+const RouteLibraryPage = lazy(() => import('./planner/pages/LibraryPages').then((m) => ({ default: m.RouteLibraryPage })))
+const RouteOptionsPage = lazy(() => import('./planner/pages/LibraryPages').then((m) => ({ default: m.RouteOptionsPage })))
+const LibraryRouteDetailPage = lazy(() => import('./planner/pages/LibraryPages').then((m) => ({ default: m.LibraryRouteDetailPage })))
+const lazyPage = (el: React.ReactNode) => <Suspense fallback={<div className="skeleton h-96" />}>{el}</Suspense>
 
 export default function App() {
   return (
@@ -30,6 +35,9 @@ export default function App() {
         <Route path="/community/:id" element={<CommunityPage />} />
         <Route path="/explore" element={<PlannerPage />} />
         <Route path="/explore/passport" element={<PassportPage />} />
+        <Route path="/explore/routes" element={lazyPage(<RouteLibraryPage />)} />
+        <Route path="/explore/routes/to/:destId" element={lazyPage(<RouteOptionsPage />)} />
+        <Route path="/explore/routes/r/:routeId" element={lazyPage(<LibraryRouteDetailPage />)} />
         <Route path="/explore/:id" element={<RouteDetail />} />
         <Route path="/book-rides" element={<DiscoverPage />} />
         <Route path="/book-rides/bookings" element={<MyBookingsPage />} />

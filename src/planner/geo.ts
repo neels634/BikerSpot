@@ -1,7 +1,8 @@
-// Geospatial helpers for the prototype planner. All numbers come from the app's own sample destination dataset:
-// curated route distances where the library has one, otherwise a clearly-labelled straight-line estimate.
-// A live routing provider (see provider.ts) would replace `leg()`.
+// Geospatial helpers for the planner. Leg distances and times come from the route-library road matrix (OpenStreetMap
+// routing via OSRM, roads closed to two-wheelers avoided on checked legs) whenever both places are in it; otherwise the
+// curated sample route; otherwise a clearly-labelled straight-line estimate. A live routing provider would replace `leg()`.
 import { destById, destinations, routes } from '../data/destinations.ts'
+import { routedLeg } from '../data/library/lookup.ts'
 import type { Destination } from '../data/types.ts'
 import type { Leg, RoadClass } from './types.ts'
 
@@ -77,8 +78,13 @@ export function leg(a: string, b: string): Leg {
   const B = destById(b)
   if (!A || !B) throw new Error(`Unknown place: ${!A ? a : b}`)
   const cur = curatedBetween(a, b)
+  const routed = routedLeg(a, b)
   let out: Leg
-  if (cur) {
+  if (routed) {
+    // Road class is still a heuristic (curated route's class when there is one); distance and time are routed.
+    const road = cur?.road ?? guessRoad(A, B, routed.km)
+    out = { from: a, to: b, km: Math.round(routed.km), hours: Math.max(5, routed.minutes) / 60, road, basis: 'routed', roads: routed.roads, checked: routed.checked, restricted: routed.restricted }
+  } else if (cur) {
     out = { from: a, to: b, km: cur.km, hours: Math.round(cur.hours * 4) / 4 || 0.25, road: cur.road, basis: 'curated' }
   } else {
     const straight = haversineKm(A, B) * ROAD_FACTOR

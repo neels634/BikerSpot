@@ -125,7 +125,7 @@ describe('summarize', () => {
 
   it('always suggests starting with a full tank, and labels estimated distances', () => {
     assert.ok(s.services.some((x) => x.kind === 'fuel' && x.pointId === plan.points[0].id))
-    assert.ok(s.distanceBasis === 'estimate' || s.distanceBasis === 'mixed' || s.distanceBasis === 'curated')
+    assert.ok(['routed', 'estimate', 'mixed', 'curated'].includes(s.distanceBasis))
   })
 
   it('removing a dismissed service key hides it', () => {

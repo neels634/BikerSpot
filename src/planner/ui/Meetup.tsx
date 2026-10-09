@@ -240,7 +240,7 @@ export function Meetup({ onPlanFromSpot }: { onPlanFromSpot: (patch: Partial<Rid
                     <ul className="mt-2 space-y-1">{l.notes.map((n) => <li key={n.text} className={`flex gap-1.5 text-xs ${n.level === 'caution' ? 'text-[#7a5a10]' : 'text-mute'}`}><TriangleAlert size={12} className={`mt-0.5 shrink-0 ${n.level === 'caution' ? '' : 'opacity-0'}`} /> {n.text}</li>)}</ul>
                   </article>
                 ))}
-                <p className="text-[11px] text-mute">Distances and times are prototype estimates from sample data — not live routing, traffic or weather.</p>
+                <p className="text-[11px] text-mute">Distances are road-routed between BikerSpot places; times exclude traffic. No live traffic, weather or closures.</p>
               </div>
             </div>
 

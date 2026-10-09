@@ -1,8 +1,10 @@
 import type { Collection, Destination, Route } from './types'
+import { COORD_OVERRIDES, LIBRARY_DESTINATIONS } from './library/places.ts'
+import { routedPath } from './library/lookup.ts'
 
-// Illustrative sample data for the prototype. Coordinates are approximate;
-// distances/durations are estimates and must be validated before launch.
-export const destinations: Destination[] = [
+// Illustrative sample data for the prototype. Coordinates of the original 27 places are approximate unless the
+// route-library import geocoded them (COORD_OVERRIDES). The 1,000-route library adds LIBRARY_DESTINATIONS below.
+const baseDestinations: Destination[] = [
   { id: 'pune', name: 'Pune', region: 'Western Maharashtra', district: 'Pune', lat: 18.52, lon: 73.86, category: 'Heritage', blurb: 'Home base for most Sahyadri rides.', hue: 24 },
   { id: 'mumbai', name: 'Mumbai', region: 'Mumbai & Konkan', district: 'Mumbai', lat: 19.08, lon: 72.88, category: 'Heritage', blurb: 'Gateway to the Konkan coast.', hue: 210 },
   { id: 'lonavala', name: 'Lonavala', region: 'Western Maharashtra', district: 'Pune', lat: 18.75, lon: 73.41, category: 'Hill station', blurb: 'Misty ghats, twisties and chikki.', hue: 150 },
@@ -32,7 +34,13 @@ export const destinations: Destination[] = [
   { id: 'tadoba', name: 'Tadoba', region: 'Vidarbha', district: 'Chandrapur', lat: 20.25, lon: 79.35, category: 'Forest', blurb: 'Tiger reserve at the far end of the state.', hue: 85 },
 ]
 
-export const destById = (id: string) => destinations.find((d) => d.id === id)
+export const destinations: Destination[] = [
+  ...baseDestinations.map((d) => (COORD_OVERRIDES[d.id] ? { ...d, ...COORD_OVERRIDES[d.id] } : d)),
+  ...LIBRARY_DESTINATIONS,
+]
+
+const DEST_INDEX = new Map(destinations.map((d) => [d.id, d]))
+export const destById = (id: string) => DEST_INDEX.get(id)
 
 type Base = Omit<Route, 'road' | 'tags'>
 const baseRoutes: Base[] = [
@@ -74,7 +82,13 @@ const META: Record<string, Pick<Route, 'road' | 'tags'>> = {
   'pune-lonar': { road: 'Highway', tags: ['Low Traffic'] },
   'pune-tadoba': { road: 'Highway', tags: ['Low Traffic'] },
 }
-export const routes: Route[] = baseRoutes.map((r) => ({ ...r, ...(META[r.id] ?? { road: 'State road' as const, tags: [] }) }))
+/** Curated routes keep their editorial text; distance and time come from road routing over from → via → to when available. */
+export const routes: Route[] = baseRoutes.map((r) => {
+  const routed = routedPath([r.from, ...r.via, r.to])
+  const base = { ...r, ...(META[r.id] ?? { road: 'State road' as const, tags: [] }) }
+  if (!routed) return base
+  return { ...base, km: Math.round(routed.km), hours: Math.round((routed.minutes / 60) * 4) / 4 || 0.25, source: `${r.source} · distance & time: OpenStreetMap road routing` }
+})
 
 export const distanceBands = [
   { id: 'vshort', label: 'Very short', hint: '< 50 km', min: 0, max: 50 },
