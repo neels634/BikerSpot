@@ -60,6 +60,10 @@ export default function PlannerPage() {
   const formRef = useRef<HTMLDivElement>(null)
   const [params, setParams] = useSearchParams()
 
+  // /explore?tab=saved opens the Saved routes tab (linked from Home's "Discover Places").
+  const wantsSaved = params.get('tab') === 'saved'
+  useEffect(() => { if (wantsSaved) setTab('saved') }, [wantsSaved])
+
   // /explore?route=BSR0123 opens a route-library route with its exact stop order (library data is loaded on demand).
   const libRoute = params.get('route')
   useEffect(() => {
