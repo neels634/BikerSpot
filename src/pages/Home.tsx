@@ -31,7 +31,7 @@ export default function HomePage() {
 
   return (
     <div className="space-y-5">
-      <Scene slot="hero-sunset" tone="sunset" milestone className="h-64 rounded-2xl sm:h-72">
+      <Scene slot="hero-home" tone="sunset" milestone className="h-64 rounded-2xl sm:h-72">
         <div className="flex h-full flex-col justify-center p-7 text-white sm:p-10">
           <div className="mb-3 text-[11px] font-semibold tracking-[.3em] text-white/85">EXPLORE · RIDE · BELONG</div>
           <h1 className="text-4xl font-extrabold leading-[1.05] tracking-tight sm:text-5xl">Same Roads.<br />Different Stories.</h1>

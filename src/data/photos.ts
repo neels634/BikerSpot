@@ -2,6 +2,13 @@
 export interface PhotoCredit { file: string; title: string; artist: string; license: string; page: string }
 export const PHOTO_CREDITS: PhotoCredit[] = [
   {
+    "file": "hero-home.jpg",
+    "title": "Himalayan temple town with prayer flags",
+    "artist": "Unknown (supplied by project owner)",
+    "license": "Unverified - confirm before public release",
+    "page": ""
+  },
+  {
     "file": "hero-sunset.jpg",
     "title": "Upper Hunza (Gojal).jpg",
     "artist": "Zindagi-zoq-e-Safar",

@@ -35,7 +35,7 @@ export default function SettingsPage() {
         <p className="mt-2 text-xs text-mute">Photographs are from Wikimedia Commons under free licenses (CC BY / CC BY-SA / CC0 / public domain), resized and cropped.</p>
         <ul className="mt-3 space-y-1.5 text-xs text-mute">
           {PHOTO_CREDITS.map((c) => (
-            <li key={c.file}><a className="text-ink underline-offset-2 hover:underline" href={c.page} target="_blank" rel="noreferrer">{c.title}</a> — {c.artist} · {c.license}</li>
+            <li key={c.file}>{c.page ? <a className="text-ink underline-offset-2 hover:underline" href={c.page} target="_blank" rel="noreferrer">{c.title}</a> : <span className="text-ink">{c.title}</span>} — {c.artist} · {c.license}</li>
           ))}
         </ul>
       </details>

@@ -6,12 +6,13 @@ import { bikePhoto, slotPhoto } from '../data/photos'
  * Drop real photos into /public/images/<slot>.jpg and they replace the illustration automatically.
  */
 const PHOTO_CLASS: Partial<Record<string, string>> = {
+  'hero-home': 'object-[center_12%]',
   'hero-sunset': '-scale-x-100 object-[center_82%]',
   'hero-explore': 'object-[center_62%]',
   'hero-bikes': 'object-[center_72%]',
   login: 'object-[18%_center]',
 }
-export type Slot = 'hero-sunset' | 'hero-explore' | 'hero-bikes' | 'sidebar-art' | 'sidebar-art-dark' | 'login'
+export type Slot = 'hero-home' | 'hero-sunset' | 'hero-explore' | 'hero-bikes' | 'sidebar-art' | 'sidebar-art-dark' | 'login'
 
 type Tone = 'sunset' | 'dusk' | 'forest'
 const PALETTE: Record<Tone, { sky: [string, string, string]; sun: string; far: string; mid: string; lake: string; near: string; ground: string }> = {
