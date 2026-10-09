@@ -61,7 +61,12 @@ export interface Leg {
   km: number
   hours: number
   road: RoadClass
-  basis: 'curated' | 'estimate' // curated = distance from the app's sample route library; estimate = straight-line x road factor
+  // routed = OpenStreetMap road routing (OSRM) from the route-library import; curated = the app's sample route library;
+  // estimate = straight-line x road factor (only for places outside the routed dataset).
+  basis: 'routed' | 'curated' | 'estimate'
+  roads?: string[] // main roads on a turn-by-turn-checked leg, longest first
+  checked?: boolean // leg was checked against roads closed to two-wheelers
+  restricted?: boolean // checked, but no route avoiding a road closed to two-wheelers was found
 }
 
 export interface Service {
@@ -104,7 +109,7 @@ export interface PlanSummary {
   difficulty: Difficulty
   roadMix: { road: RoadClass; km: number; pct: number }[]
   warnings: Warning[]
-  distanceBasis: 'curated' | 'estimate' | 'mixed'
+  distanceBasis: 'routed' | 'curated' | 'estimate' | 'mixed'
   longestFuelGapKm: number
 }
 

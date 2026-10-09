@@ -21,7 +21,7 @@ export function PlanHeader({ plan, summary, prefs, name, saveState, onSave, onSh
   const names = plan.points.map((p) => destById(p.destId)?.name)
   const start = names[0]
   const dest = plan.points.find((p) => p.kind === 'destination')
-  const basis = summary.distanceBasis === 'curated' ? 'sample route data' : summary.distanceBasis === 'mixed' ? 'sample route data + estimates' : 'estimates'
+  const basis = summary.distanceBasis === 'routed' ? 'road routing (OSM)' : summary.distanceBasis === 'curated' ? 'sample route data' : summary.distanceBasis === 'mixed' ? 'road routing + estimates' : 'estimates'
   return (
     <div className="card p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -46,7 +46,7 @@ export function PlanHeader({ plan, summary, prefs, name, saveState, onSave, onSh
       <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
         <Tile icon={<RouteIcon size={13} />} label="Distance" value={`~${summary.km} km`} sub={`from ${basis}`} />
         <Tile icon={<Clock size={13} />} label="Riding time" value={`~${hoursLabel(summary.rideHours)}`} sub={`~${hoursLabel(summary.totalHours)} with stops`} />
-        <Tile icon={<Gauge size={13} />} label="Difficulty" value={summary.difficulty} sub={`for a${prefs.experience === 'advanced' || prefs.experience === 'experienced' || prefs.experience === 'intermediate' ? 'n' : ''} ${prefs.experience} rider`} />
+        <Tile icon={<Gauge size={13} />} label="Difficulty" value={summary.difficulty} sub={`planner rating · for a${prefs.experience === 'advanced' || prefs.experience === 'experienced' || prefs.experience === 'intermediate' ? 'n' : ''} ${prefs.experience} rider`} />
         <Tile icon={<Mountain size={13} />} label="Itinerary" value={`${summary.days.length} day${summary.days.length === 1 ? '' : 's'}`} sub={`${stopCount(plan)} optional stop${stopCount(plan) === 1 ? '' : 's'}`} />
       </div>
     </div>
@@ -60,7 +60,7 @@ function overview(plan: Plan, s: PlanSummary, p: RidePrefs): string {
   const road = s.roadMix[0] ? `Mostly ${s.roadMix.slice().sort((a, b) => b.km - a.km)[0].road.toLowerCase()} by the prototype’s classification.` : ''
   return `${plan.style === 'scenic' ? 'Built around' : plan.style === 'fastest' ? 'Kept short, with a nod to' : 'Balances time against'} ${interests.length ? interests.join(', ') : 'your preferences'}. ${
     via.length ? `Passes ${via.join(', ')}${end ? ` on the way to ${destById(end.destId)?.name}` : ''}.` : end ? `A straight run to ${destById(end.destId)?.name}.` : ''
-  } ${road} Planned by the prototype’s rules — distances and times are estimates, not live routing.`
+  } ${road} Planned by the prototype’s rules — distances are road-routed (OpenStreetMap); times exclude traffic.`
 }
 
 export function AltCards({ plans, selectedId, onSelect, diffs, summaries }: { plans: Plan[]; selectedId: string; onSelect: (id: string) => void; diffs: Record<string, string[]>; summaries: Record<string, PlanSummary> }) {

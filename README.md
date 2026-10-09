@@ -104,3 +104,20 @@ src/planner/
 **Meet-up tab (Meet-in-the-Middle).** Riders starting in different places get one fair meetup spot plus a timed departure for each rider so everyone arrives together.
 The solver scores spots on the longest and most uneven ride, bike range, experience and wanted features. A "simulate a disruption" panel (rider late / spot closed / heavy rain on ghats)
 produces up to two proposals that the lead rider must approve before the plan changes. Disruptions are **simulated**; in production they would come from live weather and road-closure data.
+
+
+## Route library (1,000 routes) and road-routed distances
+
+Imported from `scripts/route-library/input/bikerspot_1000_motorcycle_routes.csv` (334 Pune, 333 Mumbai, 333 Nashik routes).
+
+- **Pages:** `/explore/routes` (browse by destination or search), `/explore/routes/to/:destId` (every route option to one
+  destination, compare shortest / fastest / most stops), `/explore/routes/r/:routeId` (map, timed itinerary, alternatives).
+  "Open in AI Ride Planner" (`/explore?route=BSR0001`) loads a route with its exact stop order for editing, saving and sharing.
+- **Places:** 104 new destinations geocoded with OpenStreetMap (131 total). Each carries a provenance/confidence flag; anchors
+  and region pins are marked ≈ in the UI.
+- **Distances:** every pair of places is road-routed (OSRM on OpenStreetMap). Legs on library routes and legs that could cross a
+  road closed to two-wheelers were checked turn-by-turn and re-routed via bike-legal roads where needed. The planner and the
+  17 original curated routes now use these routed distances instead of straight-line estimates.
+- **Times** are engine drive times without traffic or stops; the itinerary engine adds stops, fuel/food and day splits.
+- Difficulty and season are shown as given in the CSV; the planner separately rates difficulty for the rider's level.
+- Generated data lives in `src/data/library/` — regenerate with the pipeline in `scripts/route-library/` (see its README for limitations).

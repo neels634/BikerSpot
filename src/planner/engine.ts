@@ -2,7 +2,7 @@
 // It is NOT an AI model. It scores places and legs from the app's sample dataset against the rider's preferences
 // and returns up to three alternatives. See provider.ts for how a real AI service would plug in around it.
 import { destById, destinations } from '../data/destinations.ts'
-import { BIKE_CLASSES, DISTANCES, DURATIONS, EXPERIENCE, FUEL_TOWNS, PLACE_NOTES, RUGGED_PLACES, bikeClassLabel, interestLabel, traitsOf } from './catalog.ts'
+import { BIKE_CLASSES, DISTANCES, DURATIONS, EXPERIENCE, FUEL_TOWNS, PLACE_NOTES, PLANNER_EXCLUDED, RUGGED_PLACES, bikeClassLabel, interestLabel, traitsOf } from './catalog.ts'
 import { bearing, curatedRouteBetween, leg, resolvePlace } from './geo.ts'
 import type {
   DayPlan, Difficulty, GenerateResult, InterestId, Leg, Plan, PlanPoint, PlanSummary, RideStyle, RidePrefs, RoadClass, Service, StopTiming, Warning,
@@ -209,7 +209,7 @@ function search(start: string, endFixed: string | null, p: RidePrefs, tier: Tier
   const loop = p.destMode === 'loop'
   const out: Raw[] = []
   const radius = closed ? (dist.max * tier.kmHigh) / 2 + 20 : dist.max * tier.kmHigh
-  let pool = destinations.filter((d) => d.id !== start && d.id !== endFixed && leg(start, d.id).km <= radius)
+  let pool = destinations.filter((d) => d.id !== start && d.id !== endFixed && !PLANNER_EXCLUDED.has(d.id) && leg(start, d.id).km <= radius)
   if (endFixed) {
     const direct = leg(start, endFixed).km
     pool = pool.filter((d) => leg(start, d.id).km + leg(d.id, endFixed).km - direct <= Math.max(45, direct * 0.8))
@@ -486,8 +486,8 @@ export function summarize(plan: Plan, p: RidePrefs): PlanSummary {
     .filter((r) => r.km > 0)
   const maxDayH = Math.max(...days.map((d) => d.rideHours))
   const difficulty = difficultyOf(pts.map((x) => x.destId), legs, maxDayH)
-  const curatedKm = legs.filter((l) => l.basis === 'curated').reduce((a, l) => a + l.km, 0)
-  const distanceBasis: PlanSummary['distanceBasis'] = curatedKm === 0 ? 'estimate' : curatedKm === km ? 'curated' : 'mixed'
+  const bases = new Set(legs.map((l) => l.basis))
+  const distanceBasis: PlanSummary['distanceBasis'] = bases.size === 1 ? [...bases][0] : bases.size === 0 ? 'routed' : 'mixed'
 
   // Longest stretch between fuel opportunities (start counts; the final leg counts to the end).
   let gap = 0
@@ -519,7 +519,10 @@ export function summarize(plan: Plan, p: RidePrefs): PlanSummary {
   const finish = timings.filter((t) => t.day === lastDay.day).reduce((a, t) => Math.max(a, t.arrive), 0)
   if (finish > 18.5 * 60) warnings.push({ level: 'caution', text: `Estimated arrival is after ~${fmtClock(18.5 * 60)}. Dusk times vary by season — consider leaving earlier, especially on ghat roads.` })
   if (p.group === 'group' || p.group === 'friends') warnings.push({ level: 'info', text: 'Riding with others: agree regroup points at the optional stops and keep a staggered formation on ghats.' })
-  if (legs.some((l) => l.basis === 'estimate')) warnings.push({ level: 'info', text: 'Distances and times are prototype estimates (curated sample data or straight-line × road factor), not live routing.' })
+  if (legs.some((l) => l.basis === 'estimate')) warnings.push({ level: 'info', text: 'Some distances and times are prototype estimates (straight-line × road factor), not road routing.' })
+  const restricted = legs.filter((l) => l.restricted)
+  if (restricted.length) warnings.push({ level: 'caution', text: `Road routing for ${restricted.map((l) => `${destById(l.from)?.name} → ${destById(l.to)?.name}`).join(', ')} could not avoid a road closed to two-wheelers (e.g. the Mumbai–Pune Expressway). Plan that leg on the old highway manually.` })
+  if (legs.some((l) => l.basis === 'routed')) warnings.push({ level: 'info', text: 'Distances come from OpenStreetMap road routing; times are engine drive times with no traffic and no stops (stops are added separately). No live traffic, weather or road-closure data — check conditions before you ride.' })
 
   return { legs, km, rideHours, dwellHours: dwellMin / 60, totalHours: rideHours + dwellMin / 60, days, timings, services, difficulty, roadMix, warnings, distanceBasis, longestFuelGapKm: gap }
 }
@@ -551,7 +554,7 @@ export function movePoint(plan: Plan, pointId: string, dir: -1 | 1): Plan {
 export function candidateStops(plan: Plan): { destId: string; detourKm: number }[] {
   const used = new Set(plan.points.map((x) => x.destId))
   return destinations
-    .filter((d) => !used.has(d.id))
+    .filter((d) => !used.has(d.id) && !PLANNER_EXCLUDED.has(d.id))
     .map((d) => ({ destId: d.id, ...bestInsert(plan, d.id) }))
     .map((x) => ({ destId: x.destId, detourKm: x.added }))
     .sort((a, b) => a.detourKm - b.detourKm)

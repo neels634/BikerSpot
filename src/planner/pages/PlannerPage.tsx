@@ -1,7 +1,7 @@
 // AI Ride Planner — replaces the old Explore search page at /explore.
 // Flow: set preferences → generate → explore the map → review the itinerary → refine → save or share.
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Check, FlaskConical, Loader2, RefreshCw, Sparkles, TriangleAlert } from 'lucide-react'
 import { Tabs } from '../../components/ui.tsx'
 import { Scene } from '../../components/Scene.tsx'
@@ -28,7 +28,7 @@ interface Result { plans: Plan[]; selectedId: string; prefs: RidePrefs; notes: s
 type Status = 'idle' | 'loading' | 'ready' | 'error'
 type InfoTab = 'itinerary' | 'highlights' | 'safety' | 'compare'
 
-const STEPS = ['Reading your preferences', 'Shortlisting places that fit', 'Estimating distances and times', 'Building your itinerary']
+const STEPS = ['Reading your preferences', 'Shortlisting places that fit', 'Looking up road distances and times', 'Building your itinerary']
 const QUICK_STARTS: { title: string; sub: string; patch: Partial<RidePrefs> }[] = [
   { title: 'Western Ghats day ride', sub: 'Scenic, curvy, full day', patch: { destMode: 'nearby', tripType: 'round', distance: '100-200', duration: 'full', interests: ['scenic', 'mountain', 'curvy'] } },
   { title: 'Konkan weekend', sub: 'Coastal, 2 days, one-way', patch: { destMode: 'specific', destText: 'Konkan', tripType: 'oneway', distance: '300-500', duration: 'weekend', interests: ['coastal', 'scenic', 'sunset'] } },
@@ -58,6 +58,28 @@ export default function PlannerPage() {
   const resultsRef = useRef<HTMLDivElement>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const formRef = useRef<HTMLDivElement>(null)
+  const [params, setParams] = useSearchParams()
+
+  // /explore?route=BSR0123 opens a route-library route with its exact stop order (library data is loaded on demand).
+  const libRoute = params.get('route')
+  useEffect(() => {
+    if (!libRoute) return
+    let live = true
+    void import('../library.ts').then(({ libraryRouteById, itineraryFor }) => {
+      if (!live) return
+      const r = libraryRouteById(libRoute)
+      if (!r) { s.say(`Route ${libRoute} isn't in the route library`); return }
+      const it = itineraryFor(r, normalizePrefs(store.prefs))
+      req.current++
+      setPrefs(it.prefs)
+      setResult({ plans: [it.plan], selectedId: it.plan.id, prefs: it.prefs, notes: [`Opened ${r.id} from the route library — exact stop order, road-routed distances. Refine to explore other options.`] })
+      setStatus('ready'); setLog([]); setHistory([]); setActiveId(null); setInfoTab('itinerary'); setTab('plan')
+      requestAnimationFrame(() => resultsRef.current?.scrollIntoView({ block: 'start' }))
+      setParams((p) => { const n = new URLSearchParams(p); n.delete('route'); return n }, { replace: true })
+    })
+    return () => { live = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [libRoute])
 
   useEffect(() => {
     if (status !== 'loading') return
@@ -173,6 +195,7 @@ export default function PlannerPage() {
         <button onClick={() => setTab('plan')} aria-current={tab === 'plan' ? 'page' : undefined} className={`${pillBase} ${tab === 'plan' ? 'bg-accent text-white' : 'bg-night-2 text-white/75 hover:bg-white/10'}`}>Plan a ride</button>
         <button onClick={() => setTab('meetup')} aria-current={tab === 'meetup' ? 'page' : undefined} className={`${pillBase} ${tab === 'meetup' ? 'bg-accent text-white' : 'bg-night-2 text-white/75 hover:bg-white/10'}`}>Meet-up <span className="ml-1 rounded bg-white/20 px-1 text-[9px] font-extrabold uppercase tracking-wider">New</span></button>
         <button onClick={() => setTab('saved')} aria-current={tab === 'saved' ? 'page' : undefined} className={`${pillBase} ${tab === 'saved' ? 'bg-accent text-white' : 'bg-night-2 text-white/75 hover:bg-white/10'}`}>Saved routes{savedSuffix}</button>
+        <Link to="/explore/routes" className={`${pillBase} bg-night-2 text-white/75 hover:bg-white/10`}>Route library <span className="ml-1 rounded bg-white/20 px-1 text-[9px] font-extrabold uppercase tracking-wider">1,000</span></Link>
         <Link to="/explore/passport" className={`${pillBase} bg-night-2 text-white/75 hover:bg-white/10`}>Bike Passport</Link>
       </nav>
 
@@ -191,7 +214,7 @@ export default function PlannerPage() {
 
       <div className="flex items-start gap-2 rounded-xl border border-white/10 bg-night-2 px-3.5 py-2.5 text-xs text-white/70">
         <FlaskConical size={14} className="mt-0.5 shrink-0 text-accent-2" />
-        <span>Prototype planner: routes are built by rules from BikerSpot’s sample Maharashtra data. It uses <strong className="text-white">no AI model and no live routing, traffic or road-condition data</strong>, so distances and times are estimates. Always check conditions before you ride.</span>
+        <span>Prototype planner: routes are built by rules (<strong className="text-white">no AI model</strong>) from BikerSpot’s Maharashtra place list. Distances are <strong className="text-white">road-routed on OpenStreetMap</strong> and times are engine drive times without traffic; there is <strong className="text-white">no live traffic, weather or road-closure data</strong>. Always check conditions before you ride.</span>
       </div>
 
       {tab === 'meetup' ? (

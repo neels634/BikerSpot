@@ -53,7 +53,7 @@ export function Itinerary({ plan, prefs, summary, activeId, onActive, onChange }
         </label>
         <p className="min-w-0 basis-full text-xs text-mute sm:flex-1 sm:basis-0">
           Suggested: <button type="button" className="font-semibold text-accent hover:underline" onClick={() => onChange({ ...plan, departure: recommended })}>{fmtClock(minutesOf(recommended))}</button>
-          {' '}— based on ride length and ghat share. Arrival times are estimates from prototype distances, not live traffic.
+          {' '}— based on ride length and ghat share. Arrival times use road-routed drive times plus stops — no live traffic.
         </p>
         <div className="flex gap-3 text-xs font-semibold text-accent">
           <button type="button" onClick={() => setOpen(new Set(plan.points.map((x) => x.id)))} className="hover:underline">Expand all</button>
@@ -82,7 +82,7 @@ export function Itinerary({ plan, prefs, summary, activeId, onActive, onChange }
                   {leg && (
                     <div className="ml-[15px] flex items-center gap-2 border-l-2 border-dashed border-accent/40 py-2 pl-5 text-xs text-mute">
                       <span>↓ ~{leg.km} km · ~{hoursLabel(leg.hours)} · {leg.road}</span>
-                      <span className="rounded bg-surface-2 px-1.5 py-0.5 text-[10px]">{leg.basis === 'curated' ? 'sample route data' : 'estimate'}</span>
+                      <span className="rounded bg-surface-2 px-1.5 py-0.5 text-[10px]" title={leg.roads?.length ? `Main roads: ${leg.roads.join(', ')}` : undefined}>{leg.basis === 'routed' ? 'road-routed' : leg.basis === 'curated' ? 'sample route data' : 'estimate'}</span>
                       {leg.hours > 2.25 && <span className="hidden text-[11px] sm:inline">· plan a break around the halfway point</span>}
                     </div>
                   )}
@@ -159,7 +159,7 @@ export function Itinerary({ plan, prefs, summary, activeId, onActive, onChange }
           </select>
           <button type="button" className="btn btn-primary" disabled={!adding} onClick={() => { onChange(addStop(plan, prefs, adding)); setAdding('') }}>Add stop</button>
         </div>
-        <p className="mt-2 text-[11px] text-mute">You can also tap a grey place on the map. The route, distance and times update immediately using the prototype estimator; a live routing provider will refine them.</p>
+        <p className="mt-2 text-[11px] text-mute">You can also tap a grey place on the map. The route, distance and times update immediately from road-routed distances between BikerSpot places.</p>
       </div>
 
       <div className="card p-3.5">

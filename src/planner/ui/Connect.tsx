@@ -1,7 +1,8 @@
 // Links the planner to the rest of BikerSpot without duplicating it: organized tours live in Book Rides,
 // destination stamps in Bike Passport, curated routes in the route library.
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, Award, CalendarDays, Route as RouteIcon, Ticket } from 'lucide-react'
+import { ArrowRight, Award, CalendarDays, Library, Route as RouteIcon, Ticket } from 'lucide-react'
 import { collections, destById, routes } from '../../data/destinations.ts'
 import { useAllRides } from '../../booking/store.ts'
 import { SampleBadge, durationLabel, inr } from '../../booking/ui.tsx'
@@ -21,6 +22,24 @@ export function matchingTours(plan: Plan, rides: Ride[]): Ride[] {
   return rides.filter((r) => r.status === 'active').map((r) => ({ r, s: score(r) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s).slice(0, 3).map((x) => x.r)
 }
 
+interface LibOption { id: string; km: number; minutes: number; via: string[] }
+
+/** Route-library options to the plan's destination from its start city (library data loaded on demand). */
+function useLibraryOptions(start: string, dest: string | undefined) {
+  const [state, setState] = useState<{ total: number; top: LibOption[] } | null>(null)
+  useEffect(() => {
+    if (!dest) { setState(null); return }
+    let live = true
+    void import('../library.ts').then(({ routeOptionsTo }) => {
+      if (!live) return
+      const all = routeOptionsTo(dest, { city: start }).filter((o) => !o.passThrough)
+      setState({ total: all.length, top: all.slice(0, 3).map(({ route: r }) => ({ id: r.id, km: r.km, minutes: r.minutes, via: r.stops.slice(0, -1) })) })
+    })
+    return () => { live = false }
+  }, [start, dest])
+  return state
+}
+
 export function Connect({ plan, wantsOrganized }: { plan: Plan; wantsOrganized: boolean }) {
   const rides = useAllRides()
   const tours = matchingTours(plan, rides)
@@ -31,8 +50,10 @@ export function Connect({ plan, wantsOrganized }: { plan: Plan; wantsOrganized: 
   const start = plan.points[0].destId
   const ends = new Set(plan.points.filter((p) => p.kind !== 'start' && p.kind !== 'end').map((p) => p.destId))
   const curated = routes.filter((r) => r.from === start && (ends.has(r.to) || r.via.some((v) => ends.has(v)))).slice(0, 3)
+  const destPoint = plan.points.find((p) => p.kind === 'destination')
+  const lib = useLibraryOptions(start, destPoint?.destId)
 
-  if (!wantsOrganized && tours.length === 0 && passportStops.length === 0 && curated.length === 0) return null
+  if (!wantsOrganized && tours.length === 0 && passportStops.length === 0 && curated.length === 0 && !lib?.total) return null
   return (
     <section className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2" aria-label="Connected BikerSpot features">
       {(wantsOrganized || tours.length > 0) && (
@@ -66,6 +87,17 @@ export function Connect({ plan, wantsOrganized }: { plan: Plan; wantsOrganized: 
             ))}
           </ul>
           <p className="mt-2 text-[11px] text-mute">Stamps come from logged rides on routes that reach a destination. <Link to="/explore/passport" className="text-accent hover:underline">Open Bike Passport</Link></p>
+        </div>
+      )}
+      {lib && lib.total > 0 && destPoint && (
+        <div className="card p-4 sm:p-5">
+          <h3 className="mb-2 flex items-center gap-2 text-lg font-extrabold"><Library size={18} className="text-accent" /> {lib.total} library route{lib.total === 1 ? '' : 's'} to {destById(destPoint.destId)?.name}</h3>
+          <ul className="divide-y divide-line text-sm">
+            {lib.top.map((o) => (
+              <li key={o.id}><Link to={`/explore/routes/r/${o.id}`} className="flex items-center justify-between gap-2 py-2 hover:text-accent"><span className="truncate">{o.via.length ? `via ${o.via.map((v) => destById(v)?.name).slice(0, 2).join(', ')}${o.via.length > 2 ? '…' : ''}` : 'Direct'}</span><span className="shrink-0 text-xs text-mute">{Math.round(o.km)} km · {Math.floor(o.minutes / 60)} h {Math.round(o.minutes % 60)} min</span></Link></li>
+            ))}
+          </ul>
+          <Link to={`/explore/routes/to/${destPoint.destId}?city=${start}`} className="mt-1 inline-flex items-center gap-1 text-sm font-semibold text-accent hover:underline">Compare all route options <ArrowRight size={14} /></Link>
         </div>
       )}
       {curated.length > 0 && (

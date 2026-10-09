@@ -1,4 +1,4 @@
-export type DestCategory = 'Hill station' | 'Fort' | 'Beach' | 'Lake' | 'Mountain pass' | 'Viewpoint' | 'Forest' | 'Heritage'
+export type DestCategory = 'Hill station' | 'Fort' | 'Beach' | 'Lake' | 'Mountain pass' | 'Viewpoint' | 'Forest' | 'Heritage' | 'Town' | 'Countryside'
 export type RideCategory = 'Short' | 'Day ride' | 'Weekend' | 'Long tour' | 'Scenic' | 'Mountain' | 'Coastal' | 'Fort & heritage'
 export type Verification = 'manual' | 'destination' | 'gps' | 'reviewed'
 
