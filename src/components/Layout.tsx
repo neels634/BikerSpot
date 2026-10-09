@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { Bell, Bike, ChevronDown, Home, ImageIcon, Loader2, LogOut, PenSquare, Search, Settings, Sparkles, Ticket, User, Users } from 'lucide-react'
 import { Avatar, Modal, Toast, timeAgo } from './ui'
-import { SidebarArt } from './Scene'
+import { SidebarPromo } from './Scene'
 import { useStore } from '../store'
 import { Composer } from './Composer'
 import { signOut, useAuth } from '../backend/auth'
@@ -75,7 +75,7 @@ function Sidebar({ dark, onCompose }: { dark: boolean; onCompose: () => void }) 
       dark ? (isActive ? 'bg-accent/30 text-white ring-1 ring-accent/50' : 'text-white/75 hover:bg-white/5 hover:text-white') : isActive ? 'bg-accent-soft text-ink' : 'text-ink/80 hover:bg-surface-2'
     }`
   return (
-    <aside className={`sticky top-0 hidden h-screen w-56 shrink-0 flex-col border-r lg:flex ${dark ? 'border-white/5 bg-gradient-to-b from-[#142238] via-[#0f1826] to-[#0b1019]' : 'border-line bg-surface'}`}>
+    <aside className={`no-scrollbar sticky top-0 hidden h-screen w-56 shrink-0 flex-col overflow-y-auto border-r lg:flex ${dark ? 'border-white/5 bg-gradient-to-b from-[#142238] via-[#0f1826] to-[#0b1019]' : 'border-line bg-surface'}`}>
       <div className="px-5 pb-5 pt-5">
         <Link to="/" aria-label="BikerSpot home" className="flex flex-col gap-1.5">
           <Wordmark dark={dark} />
@@ -98,7 +98,7 @@ function Sidebar({ dark, onCompose }: { dark: boolean; onCompose: () => void }) 
       <div className="px-3 pt-4">
         <button className={`btn w-full ${dark ? 'btn-primary' : 'btn-dark'}`} onClick={onCompose}><PenSquare size={16} /> Create post</button>
       </div>
-      <div className="mt-auto"><SidebarArt dark={dark} /></div>
+      <div className="px-3 pb-4 pt-4"><SidebarPromo dark={dark} /></div>
     </aside>
   )
 }
