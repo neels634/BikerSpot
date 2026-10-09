@@ -16,6 +16,16 @@ npm test            # node:test suites (no test framework dependency)
 npm run build       # tsc -b && vite build
 ```
 
+Android app (Capacitor, wraps the built `dist/` web app):
+
+```bash
+npm run android:sync   # build web app + copy into android/ (run after any web change)
+npm run android:open   # sync, then open in Android Studio to run on a device/emulator
+npm run ios:open       # same for iOS (Mac + Xcode only; Swift Package Manager, no CocoaPods)
+```
+
+The Android SDK is not reachable from cloud sessions, so APKs are built by `.github/workflows/android.yml` (typecheck, tests, then `assembleDebug`; the APK is uploaded as the `bikerspot-debug-apk` artifact). `assets/` holds the icon/splash sources; regenerate Android resources with `npx @capacitor/assets generate --android`.
+
 Run a single test file or filter by test name:
 
 ```bash
@@ -32,6 +42,7 @@ Tests run on Node's built-in TypeScript type-stripping (Node 22+). `scripts/ts-r
 - **Feature modules** (`src/booking/` for Book Rides and `src/planner/` for the AI Ride Planner) are self-contained. Each one has its own `types.ts`, pure logic files, its own persisted store (`bikerspot-bookings-v1`, `bikerspot-planner-v1`), plus `ui/` and `pages/`. They read the core `useStore` for the current user but never modify the core store's shape. Follow this pattern for new modules.
 - **Pure logic is separated from UI and stores** so it can be unit-tested: `booking/service.ts` handles pricing, seat availability, booking/cancel and refunds, and `booking/search.ts` handles search. `planner/engine.ts` covers route generation and itinerary building, `refine.ts` turns plain-language instructions into preference changes, and `meetup.ts` contains the Meet-in-the-Middle solver.
 - **Swappable seams for future production work**: `booking/payment.ts` (the `PaymentProvider` interface plus a mock) and `planner/provider.ts` (the `PlannerProvider`). Today the planner provider wraps the offline rule engine. A real AI provider would run server-side, and its output would be checked with `validatePlan`. The UI reads `provider.kind` and `provider.liveRouting` to label itself.
+- `src/native.ts` is the only Capacitor-specific code (Android back button). The app draws under the iPhone notch/home bar (`viewport-fit=cover`); top-of-screen UI needs `env(safe-area-inset-top)` padding, as in the Layout header and Auth screen. Guard any native API with `Capacitor.isNativePlatform()` so the web build keeps working. Inside the app, `location.origin` is `https://localhost`, so links built from it (e.g. "copy link" share buttons) are not shareable there.
 - Route detail pages (`/explore/:id`) and the Bike Passport (`/explore/passport`) still live in `src/pages/Explore.tsx`. The planner at `/explore` replaced the old Explore search page.
 - Maps are schematic SVG, not a map library. Distances come from the curated sample route library when it has the pair; otherwise `planner/geo.ts` uses a straight-line distance times a road factor and labels the result as an estimate.
 - Styling uses Tailwind v4 with design tokens defined in `@theme` in `src/index.css` (for example `bg`, `surface`, `ink`, `mute`, `accent`, `good`, `warn`, `bad`). Use these tokens rather than raw colors.
