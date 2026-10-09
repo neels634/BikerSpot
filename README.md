@@ -15,17 +15,18 @@ Or download a ready-built debug APK from the **Android APK** workflow run on Git
 ## Backend (Supabase) setup
 
 Accounts, profiles, communities, posts, replies, likes, follows and reports live in a Supabase project.
-The app needs two values: the project URL and its anon (publishable) key. The key is meant to be public;
+The app needs two values: the project URL and its anon (publishable) key. They are committed in `.env` (BikerSpot's
+project), so `npm run dev`, builds and the Android APK all use it. The key is meant to be public;
 row level security in `supabase/migrations/` decides what each rider can read and write.
+
+To set up a new project from scratch:
 
 1. Create a free project at [supabase.com](https://supabase.com).
 2. In the project's **SQL Editor**, run `supabase/migrations/20261009000000_community.sql`, then (optional) `supabase/seed.sql`
    for starter brand, model and interest communities (they start empty: zero members, zero posts).
 3. **Authentication → Sign In / Providers → Email**: keep it on. "Confirm email" is on by default; riders then confirm by
    email before their first sign-in. Set **Authentication → URL Configuration → Site URL** to where the web app is hosted.
-4. Copy `.env.example` to `.env.local` and fill in the URL and anon key (Project Settings → API), then `npm run dev`.
-5. For the Android APK built on GitHub, add the same two values as repository **variables**
-   (Settings → Secrets and variables → Actions → Variables): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`.
+4. Put the URL and anon key (Project Settings → API) in `.env` (or in `.env.local` to override them on your machine only).
 
 Without these values the app still builds, and the sign-in screen shows a "Backend not connected" notice.
 

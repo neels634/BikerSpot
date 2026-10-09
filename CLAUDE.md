@@ -17,7 +17,7 @@ npm run build       # tsc -b && vite build
 npm run test:db     # RLS/security tests through the real API; needs SUPABASE_URL + SUPABASE_ANON_KEY
 ```
 
-The app reads `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` from `.env.local` (see `.env.example`); without them the login page shows a setup notice. supabase.co and Docker are not reachable from cloud sessions, so `scripts/local-supabase/up.sh` runs a local stack instead: Postgres 16, PostgREST and Supabase Auth binaries downloaded from GitHub, plus a proxy on `:54321`. It applies `supabase/migrations` and `supabase/seed.sql` on first start, auto-confirms sign-ups and prints the `VITE_*` values. Run `up.sh --reset` after changing a migration.
+The app reads `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` from the committed `.env`, which points at the production project (`jzjcdlohbvcycatjrfek`). `.env.local` (gitignored) overrides it; use that to point at the local stack, and never run `npm run test:db` against production. Without these values the login page shows a setup notice. supabase.co and Docker are not reachable from cloud sessions, so `scripts/local-supabase/up.sh` runs a local stack instead: Postgres 16, PostgREST and Supabase Auth binaries downloaded from GitHub, plus a proxy on `:54321`. It applies `supabase/migrations` and `supabase/seed.sql` on first start, auto-confirms sign-ups and prints the `VITE_*` values. Run `up.sh --reset` after changing a migration.
 
 Android app (Capacitor, wraps the built `dist/` web app):
 
