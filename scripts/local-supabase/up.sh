@@ -2,6 +2,7 @@
 # Throwaway local Supabase for testing when supabase.co (and Docker) aren't available, e.g. in cloud sessions.
 # Runs the real Supabase pieces: Postgres 16 (:54322), PostgREST (:3000), Supabase Auth (:9999), fronted by
 # a small proxy on :54321 that serves /rest/v1 and /auth/v1 like a hosted project URL.
+# Emails (sign-up confirmations, password resets) go to a local sink and are saved in /tmp/bikerspot-mail/*.eml.
 # Needs: PostgreSQL 16 server binaries, a `postgres` OS user, node, curl, and root (to run Postgres as `postgres`).
 # On first start it applies supabase/migrations and supabase/seed.sql. Email sign-ups are auto-confirmed.
 # Usage: scripts/local-supabase/up.sh   (then use the printed VITE_* values in .env.local)
@@ -13,7 +14,7 @@ SECRET=super-secret-jwt-token-with-at-least-32-characters-long
 PSQL="psql -h /tmp -p 54322 -U postgres -v ON_ERROR_STOP=1 -q"
 
 # Stop services from a previous run (tracked by pid files).
-for n in auth rest proxy; do [ -f /tmp/bikerspot-$n.pid ] && kill "$(cat /tmp/bikerspot-$n.pid)" 2>/dev/null || true; rm -f /tmp/bikerspot-$n.pid; done
+for n in auth rest proxy mail; do [ -f /tmp/bikerspot-$n.pid ] && kill "$(cat /tmp/bikerspot-$n.pid)" 2>/dev/null || true; rm -f /tmp/bikerspot-$n.pid; done
 sleep 1
 if [ "$1" = "--reset" ] && [ -d $DATA ]; then su postgres -c "$PG/pg_ctl -D $DATA stop -m fast" >/dev/null 2>&1 || true; rm -rf $DATA; fi
 
@@ -35,7 +36,10 @@ for i in $(seq 1 20); do $PSQL -c 'select 1' >/dev/null 2>&1 && break; sleep 0.5
 export GOTRUE_DB_DRIVER=postgres DATABASE_URL="postgres://supabase_auth_admin:postgres@127.0.0.1:54322/postgres" GOTRUE_JWT_SECRET=$SECRET \
   GOTRUE_SITE_URL=http://localhost:5173 API_EXTERNAL_URL=http://localhost:54321/auth/v1 GOTRUE_API_HOST=127.0.0.1 PORT=9999 \
   GOTRUE_MAILER_AUTOCONFIRM=true GOTRUE_JWT_EXP=3600 GOTRUE_JWT_AUD=authenticated GOTRUE_JWT_DEFAULT_GROUP_NAME=authenticated GOTRUE_JWT_ADMIN_ROLES=service_role \
-  GOTRUE_EXTERNAL_EMAIL_ENABLED=true GOTRUE_DISABLE_SIGNUP=false GOTRUE_SMTP_HOST=localhost GOTRUE_SMTP_PORT=2500 GOTRUE_SMTP_ADMIN_EMAIL=admin@localhost
+  GOTRUE_EXTERNAL_EMAIL_ENABLED=true GOTRUE_DISABLE_SIGNUP=false GOTRUE_SMTP_HOST=127.0.0.1 GOTRUE_SMTP_PORT=2500 GOTRUE_SMTP_ADMIN_EMAIL=admin@localhost \
+  GOTRUE_URI_ALLOW_LIST='http://localhost:5173/**' GOTRUE_SMTP_MAX_FREQUENCY=1s GOTRUE_RATE_LIMIT_EMAIL_SENT=1000
+nohup node $HERE/mailsink.mjs > /tmp/bikerspot-mail.log 2>&1 < /dev/null &
+echo $! > /tmp/bikerspot-mail.pid
 # Auth reads its migrations from ./migrations, so start it from $BIN.
 cd $BIN
 nohup ./auth > /tmp/bikerspot-auth.log 2>&1 < /dev/null &

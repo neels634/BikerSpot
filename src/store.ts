@@ -46,8 +46,11 @@ interface State {
   toggleFavBike: (id: string) => void
   toggleCompare: (id: string) => void
   clearCompare: () => void
-  addRide: (r: Omit<Ride, 'id' | 'verification' | 'completed'> & { completed?: boolean }) => void
-  deleteRide: (id: string) => void
+  /** Replaces the ride list with the backend's (src/rides/sync.ts). `remap` updates highlight links to uploaded rides. */
+  setRides: (rides: Ride[], remap?: Record<string, string>) => void
+  /** Adds a ride the backend just saved, and announces any badges it unlocks. */
+  addRide: (ride: Ride) => void
+  removeRide: (id: string) => void
   updateProfile: (p: Partial<ProfileData>) => void
   addGarage: (g: Omit<GarageEntry, 'id'>) => void
   removeGarage: (id: string) => void
@@ -109,12 +112,14 @@ export const useStore = create<State>()(
         }),
       clearCompare: () => set({ compare: [] }),
 
-      addRide: (r) => {
-        const before = deriveBadges(get().rides).unlocked
+      setRides: (rides, remap) =>
         set((s) => ({
-          // Manually entered rides are always "manual" — never GPS verified.
-          rides: [{ ...r, id: uid(), verification: 'manual' as Verification, completed: r.completed ?? true }, ...s.rides],
-        }))
+          rides,
+          profile: remap ? { ...s.profile, highlights: s.profile.highlights.map((h) => (h.rideId && remap[h.rideId] ? { ...h, rideId: remap[h.rideId] } : h)) } : s.profile,
+        })),
+      addRide: (ride) => {
+        const before = deriveBadges(get().rides).unlocked
+        set((s) => ({ rides: [ride, ...s.rides.filter((r) => r.id !== ride.id)] }))
         const after = deriveBadges(get().rides).unlocked
         const fresh = after.filter((a) => !before.includes(a))
         set((s) => ({
@@ -127,7 +132,7 @@ export const useStore = create<State>()(
             : s.notices,
         }))
       },
-      deleteRide: (id) => set((s) => ({ rides: s.rides.filter((r) => r.id !== id), toast: 'Ride deleted — statistics updated' })),
+      removeRide: (id) => set((s) => ({ rides: s.rides.filter((r) => r.id !== id), toast: 'Ride deleted — statistics updated' })),
 
       updateProfile: (p) => set((s) => ({ profile: { ...s.profile, ...p }, toast: 'Profile saved' })),
       addGarage: (g) => set((s) => ({ garage: [...s.garage, { ...g, id: uid() }], toast: 'Added to garage' })),

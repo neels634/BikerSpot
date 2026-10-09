@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { Link, Navigate, useLocation } from 'react-router-dom'
-import { AlertCircle, ArrowRight, Eye, EyeOff, Loader2, Lock, Mail, MailCheck, User } from 'lucide-react'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { AlertCircle, ArrowRight, CheckCircle2, Eye, EyeOff, KeyRound, Loader2, Lock, Mail, MailCheck, User } from 'lucide-react'
 import { Scene } from '../components/Scene'
 import { Tagline, Wordmark } from '../components/Layout'
-import { signInWithEmail, signUp, useAuth } from '../backend/auth'
+import { requestPasswordReset, resetLinkError, setNewPassword, signInWithEmail, signUp, useAuth } from '../backend/auth'
 import { backendReady } from '../backend/supabase'
 import { useStore } from '../store'
 
@@ -47,12 +47,12 @@ function IconInput({ icon, ...rest }: { icon: React.ReactNode } & React.InputHTM
   )
 }
 
-function PasswordInput({ value, onChange, autoComplete, placeholder = 'Password' }: { value: string; onChange: (v: string) => void; autoComplete: string; placeholder?: string }) {
+function PasswordInput({ value, onChange, autoComplete, placeholder = 'Password', label = 'Password' }: { value: string; onChange: (v: string) => void; autoComplete: string; placeholder?: string; label?: string }) {
   const [show, setShow] = useState(false)
   return (
     <div className="relative">
       <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink/70"><Lock size={17} /></span>
-      <input className="input !h-12 !rounded-xl !pl-11 !pr-11" aria-label="Password" placeholder={placeholder} type={show ? 'text' : 'password'} value={value} autoComplete={autoComplete} onChange={(e) => onChange(e.target.value)} />
+      <input className="input !h-12 !rounded-xl !pl-11 !pr-11" aria-label={label} placeholder={placeholder} type={show ? 'text' : 'password'} value={value} autoComplete={autoComplete} onChange={(e) => onChange(e.target.value)} />
       <button type="button" className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-mute hover:text-ink" aria-label={show ? 'Hide password' : 'Show password'} onClick={() => setShow(!show)}>
         {show ? <EyeOff size={17} /> : <Eye size={17} />}
       </button>
@@ -75,7 +75,6 @@ const ErrorBox = ({ msg }: { msg: string }) => (
 export function Login() {
   const session = useStore((s) => s.session)
   const ready = useAuth((a) => a.ready)
-  const say = useStore((s) => s.say)
   const loc = useLocation() as { state?: { from?: string } }
   const [email, setEmail] = useState('')
   const [p, setP] = useState('')
@@ -102,7 +101,7 @@ export function Login() {
         <IconInput icon={<Mail size={17} />} aria-label="Email" placeholder="Email" type="email" inputMode="email" value={email} autoComplete="email" onChange={(e) => setEmail(e.target.value)} autoFocus />
         <PasswordInput value={p} onChange={setP} autoComplete="current-password" />
         <div className="flex items-center justify-end text-sm">
-          <button type="button" className="font-medium text-ink hover:underline" onClick={() => say('Password reset is coming soon. For now, create a new account if you’re locked out.')}>Forgot password?</button>
+          <Link to="/forgot-password" className="font-medium text-ink hover:underline">Forgot password?</Link>
         </div>
         <button className="btn btn-dark h-12 w-full !rounded-xl" disabled={busy || !backendReady}>{busy ? <Loader2 size={17} className="animate-spin" /> : <>Sign In <ArrowRight size={17} /></>}</button>
       </form>
@@ -158,6 +157,99 @@ export function Register() {
         <button className="btn btn-dark h-12 w-full !rounded-xl" disabled={busy || !backendReady}>{busy ? <Loader2 size={17} className="animate-spin" /> : <>Create account <ArrowRight size={17} /></>}</button>
       </form>
       <p className="mt-5 text-center text-sm text-mute">Already riding with us? <Link to="/login" className="font-semibold text-ink hover:underline">Sign in</Link></p>
+    </Split>
+  )
+}
+
+export function ForgotPassword() {
+  const [email, setEmail] = useState('')
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [sentTo, setSentTo] = useState('')
+  if (sentTo) {
+    return (
+      <Split title="Check your email" sub="Reset your password">
+        <div className="rounded-xl border border-line bg-white p-5 text-sm">
+          <MailCheck size={28} className="mb-2 text-accent" />
+          <p>If <strong>{sentTo}</strong> has a BikerSpot account, we’ve sent it a link to choose a new password. It can take a minute; check spam too.</p>
+          <p className="mt-2 text-mute">The link works once and expires after an hour.</p>
+        </div>
+        <Link to="/login" className="btn btn-dark mt-5 h-12 w-full !rounded-xl">Back to sign in <ArrowRight size={17} /></Link>
+      </Split>
+    )
+  }
+  return (
+    <Split title="Forgot your password?" sub="We’ll email you a link to choose a new one">
+      {!backendReady && <SetupNotice />}
+      {err && <ErrorBox msg={err} />}
+      <form
+        className="space-y-3.5"
+        noValidate
+        onSubmit={async (e) => {
+          e.preventDefault()
+          setErr('')
+          setBusy(true)
+          const r = await requestPasswordReset(email)
+          setBusy(false)
+          if (r) setErr(r)
+          else setSentTo(email.trim())
+        }}
+      >
+        <IconInput icon={<Mail size={17} />} aria-label="Email" placeholder="Email you signed up with" type="email" inputMode="email" value={email} autoComplete="email" onChange={(e) => setEmail(e.target.value)} autoFocus />
+        <button className="btn btn-dark h-12 w-full !rounded-xl" disabled={busy || !backendReady}>{busy ? <Loader2 size={17} className="animate-spin" /> : <>Send reset link <ArrowRight size={17} /></>}</button>
+      </form>
+      <p className="mt-5 text-center text-sm text-mute">Remembered it? <Link to="/login" className="font-semibold text-ink hover:underline">Sign in</Link></p>
+    </Split>
+  )
+}
+
+export function ResetPassword() {
+  const ready = useAuth((a) => a.ready)
+  const recovery = useAuth((a) => a.recovery)
+  const session = useStore((s) => s.session)
+  const say = useStore((s) => s.say)
+  const nav = useNavigate()
+  const [p, setP] = useState('')
+  const [p2, setP2] = useState('')
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+  const linkError = resetLinkError()
+
+  // The reset link signs the rider in; until that has happened there is nothing to update.
+  if (!linkError && (!ready || (recovery && !session))) {
+    return <Split title="Reset password" sub="Checking your link…"><div className="grid place-items-center py-6" role="status"><Loader2 size={26} className="animate-spin text-accent" /></div></Split>
+  }
+  if (linkError || !session) {
+    return (
+      <Split title="Link not valid" sub="Reset your password">
+        <ErrorBox msg={linkError ?? 'Open the link from your reset email on this device, or request a new one.'} />
+        <Link to="/forgot-password" className="btn btn-dark h-12 w-full !rounded-xl">Send a new link <ArrowRight size={17} /></Link>
+      </Split>
+    )
+  }
+  return (
+    <Split title="Choose a new password" sub={`For @${session}`}>
+      {err && <ErrorBox msg={err} />}
+      <form
+        className="space-y-3.5"
+        noValidate
+        onSubmit={async (e) => {
+          e.preventDefault()
+          if (p !== p2) return setErr('The two passwords don’t match.')
+          setErr('')
+          setBusy(true)
+          const r = await setNewPassword(p)
+          setBusy(false)
+          if (r) return setErr(r)
+          say('Password changed. You’re signed in.')
+          nav('/', { replace: true })
+        }}
+      >
+        <PasswordInput value={p} onChange={setP} autoComplete="new-password" placeholder="New password (8+ characters)" />
+        <PasswordInput value={p2} onChange={setP2} autoComplete="new-password" placeholder="Repeat new password" label="Repeat new password" />
+        <button className="btn btn-dark h-12 w-full !rounded-xl" disabled={busy}>{busy ? <Loader2 size={17} className="animate-spin" /> : <><KeyRound size={17} /> Save new password</>}</button>
+      </form>
+      <p className="mt-4 flex items-center gap-1.5 text-xs text-mute"><CheckCircle2 size={13} /> Other devices stay signed in until their session ends.</p>
     </Split>
   )
 }
