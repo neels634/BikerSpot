@@ -2,6 +2,8 @@
 
 Images are from Wikimedia Commons under the licenses shown (CC BY-SA requires attribution and share-alike). Resized and cropped for the UI.
 
+- `hero-home.jpg` - Himalayan temple town with prayer flags. Supplied by the project owner; **source and license unverified** — confirm the right to use it (or replace it with a licensed/own photo) before public release. Used as supplied (736 × 414, not re-encoded); a larger original (≥2000 px wide) would look sharper on wide screens.
+
 - `hero-sunset.jpg` - Upper Hunza (Gojal).jpg by Zindagi-zoq-e-Safar (CC BY-SA 4.0) - https://commons.wikimedia.org/wiki/File:Upper_Hunza_(Gojal).jpg
 - `login.jpg` - Upper Hunza (Gojal).jpg by Zindagi-zoq-e-Safar (CC BY-SA 4.0) - https://commons.wikimedia.org/wiki/File:Upper_Hunza_(Gojal).jpg
 - `hero-explore.jpg` - View of Western Ghats from Thenkasi road 03.jpg by Athulvis (CC BY-SA 4.0) - https://commons.wikimedia.org/wiki/File:View_of_Western_Ghats_from_Thenkasi_road_03.jpg
