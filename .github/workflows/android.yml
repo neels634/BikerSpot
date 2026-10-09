@@ -22,6 +22,11 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run android:sync
+        env:
+          # Public values (row level security protects the data). Set them under
+          # Settings → Secrets and variables → Actions → Variables. Without them the APK shows a setup notice.
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
       - name: Build debug APK
         working-directory: android
         run: ./gradlew assembleDebug --no-daemon

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { Bell, Bike, ChevronDown, Home, ImageIcon, LogOut, PenSquare, Search, Settings, Sparkles, Ticket, User, Users } from 'lucide-react'
+import { Bell, Bike, ChevronDown, Home, ImageIcon, Loader2, LogOut, PenSquare, Search, Settings, Sparkles, Ticket, User, Users } from 'lucide-react'
 import { Avatar, Modal, Toast, timeAgo } from './ui'
 import { SidebarArt } from './Scene'
 import { useStore } from '../store'
 import { Composer } from './Composer'
+import { signOut, useAuth } from '../backend/auth'
 
 const nav = [
   { to: '/', label: 'Home', icon: Home, end: true },
@@ -37,8 +38,10 @@ export const Tagline = ({ dark, className = '' }: { dark?: boolean; className?: 
 
 export function ProtectedLayout() {
   const session = useStore((s) => s.session)
+  const ready = useAuth((a) => a.ready)
   const loc = useLocation()
   const [compose, setCompose] = useState(false)
+  if (!ready) return <div className="grid min-h-full place-items-center bg-bg" role="status" aria-label="Loading"><Loader2 size={28} className="animate-spin text-accent" /></div>
   if (!session) return <Navigate to="/login" replace state={{ from: loc.pathname }} />
   const dark = isDarkRoute(loc.pathname)
   return (
@@ -148,7 +151,7 @@ function TopBar({ dark }: { dark: boolean }) {
               ].map(({ to, label, icon: Icon }) => (
                 <Link key={to} to={to} role="menuitem" onClick={() => setMenu(false)} className="flex items-center gap-2.5 px-3.5 py-2 hover:bg-surface-2"><Icon size={15} className="text-mute" /> {label}</Link>
               ))}
-              <button role="menuitem" className="flex w-full items-center gap-2.5 border-t border-line px-3.5 py-2 text-left text-bad hover:bg-surface-2" onClick={() => { s.logout(); navigate('/login') }}>
+              <button role="menuitem" className="flex w-full items-center gap-2.5 border-t border-line px-3.5 py-2 text-left text-bad hover:bg-surface-2" onClick={() => { void signOut(); navigate('/login') }}>
                 <LogOut size={15} /> Sign out
               </button>
             </div>

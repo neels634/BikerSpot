@@ -1,11 +1,16 @@
+import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Compass, Bike, Route as RouteIcon, Users, User } from 'lucide-react'
-import { PostCard, allCommunities } from '../components/cards'
+import { Compass, Bike, Loader2, Route as RouteIcon, Users, User } from 'lucide-react'
 import { Avatar, Empty, PageHeader } from '../components/ui'
 import { bikes } from '../data/bikes'
 import { destById, destinations, routes } from '../data/destinations'
-import { riders } from '../data/social'
 import { useStore } from '../store'
+import * as api from '../community/api'
+import { groupCommunities } from '../community/feed'
+import { useFeed } from '../community/hooks'
+import { useCommunity } from '../community/store'
+import { FeedList } from '../community/ui'
+import type { RiderProfile } from '../community/types'
 
 function Group({ title, icon, children }: { title: string; icon: React.ReactNode; children: React.ReactNode }) {
   return (
@@ -19,22 +24,36 @@ function Group({ title, icon, children }: { title: string; icon: React.ReactNode
 export default function SearchPage() {
   const [params] = useSearchParams()
   const q = (params.get('q') ?? '').trim().toLowerCase()
-  const s = useStore()
-  const has = (...t: (string | undefined)[]) => t.join(' ').toLowerCase().includes(q)
+  const userId = useStore((s) => s.userId)
+  const me = useStore((s) => s.session)
+  const { communities, memberships, loadCommunities } = useCommunity()
+  const has = (...t: (string | undefined | null)[]) => t.join(' ').toLowerCase().includes(q)
+  const [r, setR] = useState<RiderProfile[] | null>(null)
+  const posts = useFeed({ search: q, limit: 10 }, !!q)
 
-  const r = q ? riders.filter((x) => x.username !== 'neelrides' && has(x.name, x.username, x.bike, x.location, x.bio)) : []
-  // Permission-aware: private communities only surface for approved members.
-  const cs = q ? allCommunities(s.customCommunities).filter((c) => (c.visibility === 'public' || s.membership[c.id] === 'active') && has(c.name, c.brand, c.style, c.description)) : []
+  useEffect(() => { void loadCommunities() }, [loadCommunities])
+  useEffect(() => {
+    setR(null)
+    if (!q) return
+    let live = true
+    api.searchRiders(q).then((x) => live && setR(x.filter((p) => p.username !== me)), () => live && setR([]))
+    return () => { live = false }
+  }, [q, me])
+
+  // Permission-aware: private communities only surface for their members.
+  const cs = q ? groupCommunities(communities, memberships, userId, q).visible : []
   const bs = q ? bikes.filter((b) => has(b.brand, b.model, b.category)) : []
   const ds = q ? destinations.filter((d) => has(d.name, d.district, d.category, d.region)) : []
   const rs = q ? routes.filter((x) => has(x.name, destById(x.to)?.name, destById(x.from)?.name)) : []
-  const ps = q ? s.posts.filter((p) => has(p.content) && (!p.communityId || p.communityId !== 'pune-weekenders' || s.membership[p.communityId] === 'active')) : []
-  const total = r.length + cs.length + bs.length + ds.length + rs.length + ps.length
+  const searching = !!q && (r === null || posts.status === 'loading')
+  const ps = q ? posts.posts : []
+  const total = (r?.length ?? 0) + cs.length + bs.length + ds.length + rs.length + ps.length
 
   return (
     <div>
-      <PageHeader title="Search" sub={q ? `${total} result${total === 1 ? '' : 's'} for “${params.get('q')}”` : 'Type in the search bar above.'} />
-      {q && total === 0 && <Empty title="No results" hint="Try a brand, model, destination or rider name." />}
+      <PageHeader title="Search" sub={q ? (searching ? 'Searching…' : `${total} result${total === 1 ? '' : 's'} for “${params.get('q')}”`) : 'Type in the search bar above.'} />
+      {searching && total === 0 && <div className="grid place-items-center py-10"><Loader2 size={24} className="animate-spin text-accent" /></div>}
+      {q && !searching && total === 0 && <Empty title="No results" hint="Try a brand, model, destination or rider name." />}
       {rs.length + ds.length > 0 && (
         <Group title="Routes & destinations" icon={<Compass size={20} />}>
           <div className="card divide-y divide-line">
@@ -50,17 +69,17 @@ export default function SearchPage() {
       )}
       {cs.length > 0 && (
         <Group title="Communities" icon={<Users size={20} />}>
-          <div className="card divide-y divide-line">{cs.map((c) => <Link key={c.id} to={`/community/${c.id}`} className="flex items-center justify-between p-3.5 hover:bg-surface-2"><span>{c.name}</span><span className="text-xs text-mute">{c.kind}</span></Link>)}</div>
+          <div className="card divide-y divide-line">{cs.map((c) => <Link key={c.id} to={`/community/${c.slug}`} className="flex items-center justify-between p-3.5 hover:bg-surface-2"><span>{c.name}</span><span className="text-xs text-mute">{c.memberCount} member{c.memberCount === 1 ? '' : 's'}</span></Link>)}</div>
         </Group>
       )}
-      {r.length > 0 && (
+      {r && r.length > 0 && (
         <Group title="Riders" icon={<User size={20} />}>
-          <div className="card divide-y divide-line">{r.map((x) => <Link key={x.username} to={`/u/${x.username}`} className="flex items-center gap-3 p-3.5 hover:bg-surface-2"><Avatar username={x.username} size={34} /><div><div className="font-semibold">{x.name}</div><div className="text-xs text-mute">@{x.username} · {x.bike}</div></div></Link>)}</div>
+          <div className="card divide-y divide-line">{r.map((x) => <Link key={x.id} to={`/u/${x.username}`} className="flex items-center gap-3 p-3.5 hover:bg-surface-2"><Avatar username={x.username} name={x.displayName} hue={x.hue} size={34} /><div><div className="font-semibold">{x.displayName}</div><div className="text-xs text-mute">@{x.username}{x.location ? ` · ${x.location}` : ''}</div></div></Link>)}</div>
         </Group>
       )}
       {ps.length > 0 && (
         <Group title="Discussions" icon={<Users size={20} />}>
-          <div className="space-y-3">{ps.slice(0, 6).map((p) => <PostCard key={p.id} post={p} />)}</div>
+          <FeedList feed={posts} empty={null} />
         </Group>
       )}
     </div>

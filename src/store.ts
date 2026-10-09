@@ -1,21 +1,8 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import type { Comment, Community, Post, Ride, Verification } from './data/types'
-import { seedComments, seedPosts, notificationsSeed } from './data/social'
+import type { Ride, Verification } from './data/types'
 import { routeById } from './data/destinations'
 import { achievements } from './data/bikes'
-
-const DAY = 86_400_000
-const iso = (daysAgo: number) => new Date(Date.now() - daysAgo * DAY).toISOString()
-
-const seedRides: Ride[] = [
-  { id: 'r1', routeId: 'pune-sinhagad', title: 'Sinhagad sunrise', date: iso(3), km: 36, hours: 1.1, bikeId: 'scrambler-400x', verification: 'gps', completed: true, visibility: 'public' },
-  { id: 'r2', routeId: 'pune-lonavala', title: 'Lonavala chikki run', date: iso(12), km: 66, hours: 1.9, bikeId: 'scrambler-400x', verification: 'destination', completed: true, visibility: 'public' },
-  { id: 'r3', routeId: 'pune-tamhini-mulshi', title: 'Tamhini in the rain', date: iso(24), km: 78, hours: 2.6, bikeId: 'scrambler-400x', verification: 'manual', completed: true, visibility: 'followers' },
-  { id: 'r4', routeId: 'pune-mahabaleshwar', title: 'Strawberries & Table Land', date: iso(41), km: 120, hours: 3.8, bikeId: 'scrambler-400x', verification: 'gps', completed: true, visibility: 'public' },
-  { id: 'r5', routeId: 'mumbai-alibag', title: 'Alibag with the crew', date: iso(70), km: 95, bikeId: 'scrambler-400x', verification: 'manual', completed: true, visibility: 'public' },
-  { id: 'r6', routeId: 'pune-raigad', title: 'Raigad ropeway day', date: iso(96), km: 128, hours: 4, bikeId: 'scrambler-400x', verification: 'destination', completed: true, visibility: 'public' },
-]
 
 export interface Highlight { kind: 'best' | 'worst' | 'dream'; title: string; description: string; location?: string; rideId?: string }
 export interface GarageEntry { id: string; bikeId: string; status: 'owned' | 'ridden' | 'dream'; year?: number; nickname?: string; mods?: string }
@@ -31,19 +18,20 @@ export interface ProfileData {
   photos: { id: string; src: string; caption?: string }[]
 }
 
-interface Account { password: string; displayName: string }
+/** The signed-in rider as stored in the backend's profiles table. */
+export interface SignedInRider { id: string; username: string; displayName: string; bio: string; location: string; hue: number }
 
+// Accounts, posts, communities and follows live in the Supabase backend (src/backend, src/community).
+// This store keeps the signed-in rider's identity plus the personal data that is still device-only.
 interface State {
+  /** Username of the signed-in rider, or null. Set from the backend session by src/backend/auth.ts. */
   session: string | null
-  accounts: Record<string, Account>
+  userId: string | null
+  /** Avatar colour from the rider's backend profile. */
+  hue: number | null
+  /** Username the device-only data below belongs to; it is cleared when a different rider signs in. */
+  owner: string | null
   profile: ProfileData
-  posts: Post[]
-  comments: Record<string, Comment[]>
-  liked: string[]
-  reposted: string[]
-  following: string[]
-  membership: Record<string, 'active' | 'pending'>
-  customCommunities: Community[]
   savedRoutes: string[]
   favBikes: string[]
   compare: string[]
@@ -52,18 +40,8 @@ interface State {
   notices: Notice[]
   toast: string | null
 
-  login: (u: string, p: string) => string | null
-  register: (u: string, p: string, name: string) => string | null
-  logout: () => void
-  addPost: (p: { content: string; communityId?: string; routeId?: string; type?: Post['type'] }) => void
-  deletePost: (id: string) => void
-  toggleLike: (id: string) => void
-  toggleRepost: (id: string) => void
-  addComment: (postId: string, content: string) => void
-  toggleFollow: (u: string) => void
-  joinCommunity: (c: Community) => void
-  leaveCommunity: (id: string) => void
-  createCommunity: (c: Omit<Community, 'id' | 'members' | 'owner' | 'custom' | 'hue'>) => string
+  signIn: (r: SignedInRider) => void
+  signOut: () => void
   toggleSavedRoute: (id: string) => void
   toggleFavBike: (id: string) => void
   toggleCompare: (id: string) => void
@@ -79,38 +57,22 @@ interface State {
   resetDemo: () => void
 }
 
+const personal = () => ({
+  profile: { displayName: '', bio: '', location: '', about: '', visibility: 'public' as const, highlights: [] as Highlight[], photos: [] as ProfileData['photos'] },
+  savedRoutes: [] as string[],
+  favBikes: [] as string[],
+  compare: [] as string[],
+  rides: [] as Ride[],
+  garage: [] as GarageEntry[],
+  notices: [] as Notice[],
+})
+
 const initial = () => ({
   session: null as string | null,
-  accounts: { neelrides: { password: 'ride1234', displayName: 'Neel Chandel' } } as Record<string, Account>,
-  profile: {
-    displayName: 'Neel Chandel',
-    bio: 'Rider | Explorer | Learner. Mountains, curvy roads and good company. Always up for a ride!',
-    location: 'Pune, Maharashtra',
-    about: 'Started riding in 2019 on a borrowed Splendor. Now I chase Sahyadri forts and monsoon passes on weekends. Favourite destinations: Sinhagad, Tamhini, Harihareshwar. Dream: Pune to Spiti in one go.',
-    visibility: 'public' as const,
-    highlights: [
-      { kind: 'best' as const, title: 'Mahabaleshwar in first light', description: 'Left Pune at 4am, hit Panchgani as the fog lifted. Empty roads and hot tea at Table Land.', location: 'Mahabaleshwar', rideId: 'r4' },
-      { kind: 'worst' as const, title: 'Tamhini in a downpour', description: 'Visibility near zero and leeches at the chai stop. Learned to carry a spare visor.', location: 'Tamhini Ghat', rideId: 'r3' },
-      { kind: 'dream' as const, title: 'Pune to Spiti', description: 'Two weeks, one bike, high passes — planning for next summer.', location: 'Spiti Valley' },
-    ],
-    photos: [] as { id: string; src: string; caption?: string }[],
-  },
-  posts: seedPosts,
-  comments: seedComments,
-  liked: [] as string[],
-  reposted: [] as string[],
-  following: ['aarav.rides', 'sahyadri_sam'],
-  membership: { scrambler400x: 'active', 'western-ghats': 'active', konkan: 'active' } as Record<string, 'active' | 'pending'>,
-  customCommunities: [] as Community[],
-  savedRoutes: ['pune-ganpatipule'],
-  favBikes: ['himalayan-450'],
-  compare: [] as string[],
-  rides: seedRides,
-  garage: [
-    { id: 'g1', bikeId: 'scrambler-400x', status: 'owned' as const, year: 2024, nickname: 'Scrappy', mods: 'Crash guard, touring screen' },
-    { id: 'g2', bikeId: 'himalayan-450', status: 'dream' as const },
-  ],
-  notices: notificationsSeed.map((n) => ({ id: n.id, type: n.type, text: n.text, link: n.link, at: Date.now() - n.ago, read: n.id === 'n4' || n.id === 'n5' })),
+  userId: null as string | null,
+  hue: null as number | null,
+  owner: null as string | null,
+  ...personal(),
   toast: null as string | null,
 })
 
@@ -121,86 +83,13 @@ export const useStore = create<State>()(
     (set, get) => ({
       ...initial(),
 
-      login: (u, p) => {
-        const key = u.trim().toLowerCase()
-        const acc = get().accounts[key]
-        if (!acc || acc.password !== p) return 'Invalid username or password.'
-        set({ session: key })
-        return null
-      },
-      register: (u, p, name) => {
-        const key = u.trim().toLowerCase()
-        if (!/^[a-z0-9_.]{3,20}$/.test(key)) return 'Username must be 3–20 characters: letters, numbers, dot or underscore.'
-        if (p.length < 8) return 'Password must be at least 8 characters.'
-        if (!name.trim()) return 'Display name is required.'
-        if (get().accounts[key]) return 'That username is already taken.'
-        set((s) => ({
-          accounts: { ...s.accounts, [key]: { password: p, displayName: name.trim() } },
-          session: key,
-          profile: { ...s.profile, displayName: name.trim(), bio: '', about: '', highlights: [], photos: [], location: '' },
-          rides: key === 'neelrides' ? s.rides : [],
-          garage: [],
-          posts: s.posts,
-          following: [],
-          membership: {},
-          savedRoutes: [],
-          favBikes: [],
-        }))
-        return null
-      },
-      logout: () => set({ session: null }),
-
-      addPost: ({ content, communityId, routeId, type }) =>
-        set((s) => ({
-          posts: [
-            { id: uid(), author: s.session ?? 'neelrides', communityId, routeId, type: type ?? (routeId ? 'route' : 'text'), content, createdAt: Date.now(), likes: 0, reposts: 0, commentCount: 0 },
-            ...s.posts,
-          ],
-          toast: 'Posted',
-        })),
-      deletePost: (id) => set((s) => ({ posts: s.posts.filter((p) => p.id !== id), toast: 'Post deleted' })),
-      toggleLike: (id) =>
+      signIn: (r) =>
         set((s) => {
-          const on = s.liked.includes(id)
-          return { liked: on ? s.liked.filter((x) => x !== id) : [...s.liked, id] }
+          const base = s.owner === r.username ? {} : personal()
+          const profile = { ...(s.owner === r.username ? s.profile : personal().profile), displayName: r.displayName, bio: r.bio, location: r.location }
+          return { ...base, profile, session: r.username, userId: r.id, hue: r.hue, owner: r.username }
         }),
-      toggleRepost: (id) =>
-        set((s) => {
-          const on = s.reposted.includes(id)
-          return { reposted: on ? s.reposted.filter((x) => x !== id) : [...s.reposted, id], toast: on ? 'Repost removed' : 'Reposted to your followers' }
-        }),
-      addComment: (postId, content) =>
-        set((s) => ({
-          comments: { ...s.comments, [postId]: [...(s.comments[postId] ?? []), { id: uid(), author: s.session ?? 'neelrides', content, createdAt: Date.now() }] },
-          posts: s.posts.map((p) => (p.id === postId ? { ...p, commentCount: p.commentCount + 1 } : p)),
-        })),
-      toggleFollow: (u) =>
-        set((s) => {
-          const on = s.following.includes(u)
-          return { following: on ? s.following.filter((x) => x !== u) : [...s.following, u], toast: on ? `Unfollowed @${u}` : `Following @${u}` }
-        }),
-
-      joinCommunity: (c) =>
-        set((s) => {
-          if (c.visibility === 'private') return { membership: { ...s.membership, [c.id]: 'pending' }, toast: 'Join request sent to the group admins' }
-          return { membership: { ...s.membership, [c.id]: 'active' }, toast: `Joined ${c.name}` }
-        }),
-      leaveCommunity: (id) =>
-        set((s) => {
-          const m = { ...s.membership }
-          delete m[id]
-          return { membership: m, toast: 'Left community' }
-        }),
-      createCommunity: (c) => {
-        const id = `${c.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${uid().slice(0, 4)}`
-        const hue = Math.floor(Math.random() * 360)
-        set((s) => ({
-          customCommunities: [{ ...c, id, members: 1, owner: s.session ?? 'neelrides', custom: true, hue }, ...s.customCommunities],
-          membership: { ...s.membership, [id]: 'active' },
-          toast: `${c.name} created`,
-        }))
-        return id
-      },
+      signOut: () => set({ session: null, userId: null }),
 
       toggleSavedRoute: (id) =>
         set((s) => {
@@ -247,10 +136,17 @@ export const useStore = create<State>()(
       markAllRead: () => set((s) => ({ notices: s.notices.map((n) => ({ ...n, read: true })) })),
       markRead: (id) => set((s) => ({ notices: s.notices.map((n) => (n.id === id ? { ...n, read: true } : n)) })),
       say: (msg) => set({ toast: msg }),
-      resetDemo: () => set({ ...initial(), session: null }),
+      resetDemo: () => set((s) => ({ ...personal(), profile: { ...personal().profile, displayName: s.profile.displayName, bio: s.profile.bio, location: s.profile.location } })),
     }),
     {
       name: 'bikerspot-prototype-v2',
+      // v3 moved accounts, posts, comments, follows and memberships to the backend; drop the old local copies.
+      version: 3,
+      migrate: (old) => {
+        const { accounts: _a, posts: _p, comments: _c, liked: _l, reposted: _r, following: _f, membership: _m, customCommunities: _cc, ...keep } = old as Record<string, unknown>
+        void [_a, _p, _c, _l, _r, _f, _m, _cc]
+        return { ...keep, owner: null, userId: null } as unknown as State
+      },
       partialize: (s) => {
         const { toast: _t, ...rest } = s
         void _t

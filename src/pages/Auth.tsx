@@ -1,8 +1,10 @@
 import { useState } from 'react'
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { AlertCircle, ArrowRight, Eye, EyeOff, Lock, User } from 'lucide-react'
+import { Link, Navigate, useLocation } from 'react-router-dom'
+import { AlertCircle, ArrowRight, Eye, EyeOff, Loader2, Lock, Mail, MailCheck, User } from 'lucide-react'
 import { Scene } from '../components/Scene'
 import { Tagline, Wordmark } from '../components/Layout'
+import { signInWithEmail, signUp, useAuth } from '../backend/auth'
+import { backendReady } from '../backend/supabase'
 import { useStore } from '../store'
 
 function Split({ title, sub, children }: { title: string; sub: string; children: React.ReactNode }) {
@@ -58,6 +60,12 @@ function PasswordInput({ value, onChange, autoComplete, placeholder = 'Password'
   )
 }
 
+const SetupNotice = () => (
+  <div role="status" className="mb-4 rounded-xl border border-warn/40 bg-warn/10 px-3 py-2.5 text-sm text-ink">
+    <strong>Backend not connected.</strong> This build has no Supabase settings, so accounts can’t be created yet. Add <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_ANON_KEY</code> (see <code>.env.example</code>) and rebuild.
+  </div>
+)
+
 const ErrorBox = ({ msg }: { msg: string }) => (
   <div role="alert" className="mb-4 flex items-start gap-2 rounded-xl border border-bad/30 bg-bad/10 px-3 py-2.5 text-sm text-bad">
     <AlertCircle size={16} className="mt-0.5 shrink-0" /> {msg}
@@ -65,73 +73,91 @@ const ErrorBox = ({ msg }: { msg: string }) => (
 )
 
 export function Login() {
-  const s = useStore()
-  const nav = useNavigate()
+  const session = useStore((s) => s.session)
+  const ready = useAuth((a) => a.ready)
+  const say = useStore((s) => s.say)
   const loc = useLocation() as { state?: { from?: string } }
-  const [u, setU] = useState('')
+  const [email, setEmail] = useState('')
   const [p, setP] = useState('')
   const [err, setErr] = useState('')
-  if (s.session) return <Navigate to="/" replace />
+  const [busy, setBusy] = useState(false)
+  // After a successful sign-in the auth listener loads the profile and sets `session`, which redirects here.
+  if (ready && session) return <Navigate to={loc.state?.from ?? '/'} replace />
   return (
     <Split title="Welcome to" sub="Sign in to continue your journey">
+      {!backendReady && <SetupNotice />}
       {err && <ErrorBox msg={err} />}
       <form
         className="space-y-3.5"
         noValidate
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault()
-          if (!u.trim() || !p) return setErr('Enter your username and password.')
-          const r = s.login(u, p)
-          if (r) return setErr(r)
-          nav(loc.state?.from ?? '/', { replace: true })
+          setErr('')
+          setBusy(true)
+          const r = await signInWithEmail(email, p)
+          setBusy(false)
+          if (r) setErr(r)
         }}
       >
-        <IconInput icon={<User size={17} />} aria-label="Username" placeholder="Username" value={u} autoComplete="username" onChange={(e) => setU(e.target.value)} autoFocus />
+        <IconInput icon={<Mail size={17} />} aria-label="Email" placeholder="Email" type="email" inputMode="email" value={email} autoComplete="email" onChange={(e) => setEmail(e.target.value)} autoFocus />
         <PasswordInput value={p} onChange={setP} autoComplete="current-password" />
-        <div className="flex items-center justify-between text-sm">
-          <label className="flex items-center gap-2"><input type="checkbox" className="h-4 w-4 accent-[#b2814f]" /> Remember me</label>
-          <button type="button" className="font-medium text-ink hover:underline" onClick={() => s.say('Account recovery is an open question in the PRD (no email sign-in)')}>Forgot password?</button>
+        <div className="flex items-center justify-end text-sm">
+          <button type="button" className="font-medium text-ink hover:underline" onClick={() => say('Password reset is coming soon. For now, create a new account if you’re locked out.')}>Forgot password?</button>
         </div>
-        <button className="btn btn-dark h-12 w-full !rounded-xl">Sign In <ArrowRight size={17} /></button>
+        <button className="btn btn-dark h-12 w-full !rounded-xl" disabled={busy || !backendReady}>{busy ? <Loader2 size={17} className="animate-spin" /> : <>Sign In <ArrowRight size={17} /></>}</button>
       </form>
       <div className="my-5 flex items-center gap-3 text-xs text-mute"><span className="h-px flex-1 bg-line" /> or <span className="h-px flex-1 bg-line" /></div>
       <Link to="/register" className="btn btn-ghost h-12 w-full !rounded-xl !border-ink/60 font-semibold">Create New Account</Link>
-      <div className="mt-6 rounded-xl border border-line bg-white p-3 text-xs text-mute">
-        <strong className="text-ink">Prototype demo account:</strong> <code className="text-accent">neelrides</code> / <code className="text-accent">ride1234</code>
-        <button type="button" className="ml-2 font-semibold text-accent hover:underline" onClick={() => { setU('neelrides'); setP('ride1234') }}>Fill in</button>
-      </div>
     </Split>
   )
 }
 
 export function Register() {
-  const s = useStore()
-  const nav = useNavigate()
+  const session = useStore((s) => s.session)
+  const ready = useAuth((a) => a.ready)
+  const [email, setEmail] = useState('')
   const [u, setU] = useState('')
   const [name, setName] = useState('')
   const [p, setP] = useState('')
   const [err, setErr] = useState('')
-  if (s.session) return <Navigate to="/" replace />
+  const [busy, setBusy] = useState(false)
+  const [sentTo, setSentTo] = useState('')
+  if (ready && session) return <Navigate to="/profile" replace />
+  if (sentTo) {
+    return (
+      <Split title="Almost there" sub="Confirm your email to finish">
+        <div className="rounded-xl border border-line bg-white p-5 text-sm">
+          <MailCheck size={28} className="mb-2 text-accent" />
+          <p>We sent a confirmation link to <strong>{sentTo}</strong>. Open it on this device, then sign in.</p>
+        </div>
+        <Link to="/login" className="btn btn-dark mt-5 h-12 w-full !rounded-xl">Go to sign in <ArrowRight size={17} /></Link>
+      </Split>
+    )
+  }
   return (
     <Split title="Join" sub="Create your rider identity">
+      {!backendReady && <SetupNotice />}
       {err && <ErrorBox msg={err} />}
       <form
         className="space-y-3.5"
         noValidate
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault()
-          const r = s.register(u, p, name)
-          if (r) return setErr(r)
-          nav('/profile', { replace: true })
+          setErr('')
+          setBusy(true)
+          const r = await signUp({ email, password: p, username: u, displayName: name })
+          setBusy(false)
+          if (!r.ok) return setErr(r.error)
+          if (r.needsConfirmation) setSentTo(email.trim())
         }}
       >
-        <IconInput icon={<User size={17} />} aria-label="Display name" placeholder="Display name" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
-        <IconInput icon={<span className="text-base font-semibold">@</span>} aria-label="Username" placeholder="Username (letters, numbers, . or _)" value={u} autoComplete="username" onChange={(e) => setU(e.target.value)} />
+        <IconInput icon={<User size={17} />} aria-label="Display name" placeholder="Display name" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} autoFocus />
+        <IconInput icon={<span className="text-base font-semibold">@</span>} aria-label="Username" placeholder="Username (letters, numbers, . or _)" value={u} autoComplete="username" autoCapitalize="none" maxLength={20} onChange={(e) => setU(e.target.value.toLowerCase())} />
+        <IconInput icon={<Mail size={17} />} aria-label="Email" placeholder="Email" type="email" inputMode="email" value={email} autoComplete="email" onChange={(e) => setEmail(e.target.value)} />
         <PasswordInput value={p} onChange={setP} autoComplete="new-password" placeholder="Password (8+ characters)" />
-        <button className="btn btn-dark h-12 w-full !rounded-xl">Create account <ArrowRight size={17} /></button>
+        <button className="btn btn-dark h-12 w-full !rounded-xl" disabled={busy || !backendReady}>{busy ? <Loader2 size={17} className="animate-spin" /> : <>Create account <ArrowRight size={17} /></>}</button>
       </form>
       <p className="mt-5 text-center text-sm text-mute">Already riding with us? <Link to="/login" className="font-semibold text-ink hover:underline">Sign in</Link></p>
-      <p className="mt-3 text-center text-[11px] text-mute/70">Prototype: accounts are stored in this browser only.</p>
     </Split>
   )
 }

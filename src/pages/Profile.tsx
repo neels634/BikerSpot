@@ -1,16 +1,34 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { BadgeCheck, Bike as BikeIcon, Camera, Castle, Compass, Eye, Flag, Flame, Gauge, ImageIcon, Link2, Lock, MapPin, Mountain, Pencil, Plus, Route as RouteIcon, Trash2, Users, Waves, Wrench, Zap } from 'lucide-react'
-import { BikeCard, PostCard, RouteCard } from '../components/cards'
+import { Bike as BikeIcon, Camera, Castle, Compass, Eye, Flag, Flame, Gauge, ImageIcon, Link2, Lock, MapPin, Mountain, Pencil, Plus, Route as RouteIcon, Trash2, Users, Waves, Wrench, Zap } from 'lucide-react'
+import { BikeCard, RouteCard } from '../components/cards'
 import { BikeArt, Scene } from '../components/Scene'
 import { Avatar, Empty, Field, Hero, Modal, Stat, Tabs, VerificationTag, fmtDate, fmtHours } from '../components/ui'
 import { LogRide } from './Explore'
 import { achievements, bikeById, bikeName, bikes } from '../data/bikes'
 import { destById, routeById, routes } from '../data/destinations'
-import { riderByUsername } from '../data/social'
 import type { Achievement } from '../data/types'
 import { destPhoto } from '../data/photos'
 import { deriveBadges, deriveStats, useStore, type Highlight } from '../store'
+import { saveProfile } from '../backend/auth'
+import * as api from '../community/api'
+import { useFeed } from '../community/hooks'
+import { useCommunity } from '../community/store'
+import { EmptyFeed, FeedList } from '../community/ui'
+import type { RiderProfile as Rider } from '../community/types'
+
+/** Post/follower counts for a rider, refreshed when the rider or their follow state changes. */
+function useRiderStats(userId: string | null, refreshKey: unknown = null) {
+  const [stats, setStats] = useState<{ posts: number; followers: number; following: number } | null>(null)
+  const version = useCommunity((s) => s.feedVersion)
+  useEffect(() => {
+    if (!userId) return
+    let live = true
+    api.fetchRiderStats(userId).then((x) => live && setStats(x), () => live && setStats(null))
+    return () => { live = false }
+  }, [userId, version, refreshKey])
+  return stats
+}
 
 const tabs = [
   { id: 'overview', label: 'Overview' },
@@ -46,7 +64,8 @@ export default function ProfilePage({ publicView = false }: { publicView?: boole
   const visibleTabs = publicView ? tabs.filter((t) => !['saved', 'settings'].includes(t.id) && (t.id !== 'garage' || s.profile.visibility === 'public')) : tabs
   const hidden = publicView && s.profile.visibility === 'private'
   const go = (t: TabId) => setParams({ tab: t }, { replace: true })
-  const myPosts = s.posts.filter((p) => p.author === s.session).length
+  const followingCount = useCommunity((c) => Object.keys(c.following).length)
+  const stats = useRiderStats(s.userId, followingCount)
 
   return (
     <div className="space-y-4">
@@ -61,13 +80,13 @@ export default function ProfilePage({ publicView = false }: { publicView?: boole
             {!publicView && <button className="absolute bottom-0 right-0 grid h-8 w-8 place-items-center rounded-full bg-night text-white ring-2 ring-white" aria-label="Change profile photo" onClick={() => go('photos')}><Camera size={14} /></button>}
           </div>
           <div className="min-w-0 flex-1">
-            <h1 className="flex items-center gap-2 text-3xl font-extrabold leading-tight">{s.profile.displayName} <BadgeCheck size={20} className="text-[#4aa3f0]" aria-label="Verified" /></h1>
+            <h1 className="flex items-center gap-2 text-3xl font-extrabold leading-tight">{s.profile.displayName}</h1>
             <div className="flex flex-wrap items-center gap-x-3 text-sm text-white/90"><span>@{s.session}</span>{s.profile.location && <span className="flex items-center gap-1"><MapPin size={13} /> {s.profile.location}</span>}<span className="tag bg-white/15">{s.profile.visibility === 'public' ? <Eye size={11} /> : <Lock size={11} />} {s.profile.visibility}</span></div>
             {s.profile.bio && <p className="mt-1.5 max-w-md text-sm text-white/90">{s.profile.bio}</p>}
             <div className="mt-3 flex gap-6 text-sm">
-              <span><strong className="block text-lg leading-none">{myPosts}</strong><span className="text-white/70">Posts</span></span>
-              <span><strong className="block text-lg leading-none">{s.session === 'neelrides' ? 248 : 0}</strong><span className="text-white/70">Followers</span></span>
-              <span><strong className="block text-lg leading-none">{s.following.length}</strong><span className="text-white/70">Following</span></span>
+              <span><strong className="block text-lg leading-none">{stats?.posts ?? '–'}</strong><span className="text-white/70">Posts</span></span>
+              <span><strong className="block text-lg leading-none">{stats?.followers ?? '–'}</strong><span className="text-white/70">Followers</span></span>
+              <span><strong className="block text-lg leading-none">{stats?.following ?? '–'}</strong><span className="text-white/70">Following</span></span>
             </div>
           </div>
           <div className="flex w-full flex-col items-start gap-3 sm:w-auto sm:items-end">
@@ -499,16 +518,32 @@ function EditProfile({ onClose }: { onClose: () => void }) {
   const [location, setLocation] = useState(p.location)
   const [about, setAbout] = useState(p.about)
   const [visibility, setVis] = useState(p.visibility)
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
   return (
     <Modal title="Edit profile" onClose={onClose} wide>
-      <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (!displayName.trim()) return; s.updateProfile({ displayName: displayName.trim(), bio, location, about, visibility }); onClose() }}>
-        <div className="grid gap-4 sm:grid-cols-2"><Field label="Display name"><input className="input" value={displayName} onChange={(e) => setName(e.target.value)} maxLength={40} /></Field><Field label="Location"><input className="input" value={location} onChange={(e) => setLocation(e.target.value)} /></Field></div>
+      <form
+        className="space-y-4"
+        onSubmit={async (e) => {
+          e.preventDefault()
+          if (!displayName.trim()) return setErr('Display name is required.')
+          setBusy(true)
+          // Name, bio and location are public and live in the backend; About me and visibility stay on this device.
+          const failed = await saveProfile({ displayName, bio, location })
+          setBusy(false)
+          if (failed) return setErr(failed)
+          s.updateProfile({ displayName: displayName.trim(), bio: bio.trim(), location: location.trim(), about, visibility })
+          onClose()
+        }}
+      >
+        {err && <div role="alert" className="text-sm text-bad">{err}</div>}
+        <div className="grid gap-4 sm:grid-cols-2"><Field label="Display name"><input className="input" value={displayName} onChange={(e) => setName(e.target.value)} maxLength={40} /></Field><Field label="Location"><input className="input" value={location} onChange={(e) => setLocation(e.target.value)} maxLength={60} /></Field></div>
         <Field label="Bio"><input className="input" value={bio} onChange={(e) => setBio(e.target.value)} maxLength={120} /></Field>
         <Field label="About me"><textarea className="input" rows={4} value={about} onChange={(e) => setAbout(e.target.value)} maxLength={600} /></Field>
         <Field label="Profile visibility" hint="Private hides rides, badges, photos and garage from everyone else. Individual rides also have their own visibility.">
           <select className="input" value={visibility} onChange={(e) => setVis(e.target.value as 'public')}><option value="public">Public</option><option value="followers">Followers only</option><option value="private">Private</option></select>
         </Field>
-        <div className="flex justify-end gap-2"><button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button><button className="btn btn-primary">Save changes</button></div>
+        <div className="flex justify-end gap-2"><button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</button></div>
       </form>
     </Modal>
   )
@@ -516,27 +551,45 @@ function EditProfile({ onClose }: { onClose: () => void }) {
 
 export function RiderProfile() {
   const { username } = useParams()
-  const s = useStore()
-  if (username === s.session) return <ProfilePage publicView />
-  const r = riderByUsername(username ?? '')
-  if (!r) return <Empty title="Rider not found" action={<Link className="btn btn-primary" to="/">Home</Link>} />
-  const following = s.following.includes(r.username)
-  const posts = s.posts.filter((p) => p.author === r.username)
+  const session = useStore((s) => s.session)
+  const [rider, setRider] = useState<Rider | null | undefined>(undefined)
+  const [err, setErr] = useState('')
+  const following = useCommunity((c) => (rider ? !!c.following[rider.id] : false))
+  const toggleFollow = useCommunity((c) => c.toggleFollow)
+  const stats = useRiderStats(rider?.id ?? null, following)
+  const feed = useFeed({ authorId: rider?.id }, !!rider)
+
+  useEffect(() => {
+    if (!username || username === session) return
+    let live = true
+    setRider(undefined)
+    setErr('')
+    api.fetchProfile(username).then((r) => live && setRider(r), (e: Error) => live && setErr(e.message))
+    return () => { live = false }
+  }, [username, session])
+
+  if (username === session) return <ProfilePage publicView />
+  if (err) return <Empty title="Couldn’t load this rider" hint={err} action={<Link className="btn btn-primary" to="/">Home</Link>} />
+  if (rider === undefined) return <div className="grid place-items-center py-20" role="status" aria-label="Loading"><span className="h-6 w-6 animate-spin rounded-full border-2 border-accent border-t-transparent" /></div>
+  if (!rider) return <Empty title="Rider not found" action={<Link className="btn btn-primary" to="/">Home</Link>} />
   return (
     <div>
       <div className="card mb-5 overflow-hidden">
-        <Hero hue={r.hue} className="h-32 sm:h-40" />
+        <Hero hue={rider.hue} className="h-32 sm:h-40" />
         <div className="px-5 pb-5">
-          <div className="-mt-10 flex items-end justify-between"><div className="rounded-full border-4 border-surface"><Avatar username={r.username} size={84} /></div>
-            <button className={`btn ${following ? 'btn-ghost' : 'btn-primary'}`} onClick={() => s.toggleFollow(r.username)}>{following ? 'Following' : 'Follow'}</button></div>
-          <h1 className="mt-3 font-display text-4xl font-extrabold leading-none">{r.name}</h1>
-          <div className="text-sm text-mute">@{r.username}</div>
-          <p className="mt-2">{r.bio}</p>
-          <div className="mt-2 flex flex-wrap gap-4 text-sm text-mute"><span className="flex items-center gap-1"><MapPin size={14} /> {r.location}</span>{r.bike && <span>🏍 {r.bike}</span>}</div>
+          <div className="-mt-10 flex items-end justify-between"><div className="rounded-full border-4 border-surface"><Avatar username={rider.username} name={rider.displayName} hue={rider.hue} size={84} /></div>
+            <button className={`btn ${following ? 'btn-ghost' : 'btn-primary'}`} onClick={() => void toggleFollow(rider.id, rider.username)}>{following ? 'Following' : 'Follow'}</button></div>
+          <h1 className="mt-3 font-display text-4xl font-extrabold leading-none">{rider.displayName}</h1>
+          <div className="text-sm text-mute">@{rider.username}</div>
+          {rider.bio && <p className="mt-2">{rider.bio}</p>}
+          <div className="mt-2 flex flex-wrap gap-4 text-sm text-mute">
+            {rider.location && <span className="flex items-center gap-1"><MapPin size={14} /> {rider.location}</span>}
+            {stats && <><span><strong className="text-ink">{stats.posts}</strong> posts</span><span><strong className="text-ink">{stats.followers}</strong> followers</span><span><strong className="text-ink">{stats.following}</strong> following</span></>}
+          </div>
         </div>
       </div>
       <h2 className="mb-3 font-display text-2xl font-bold">Posts</h2>
-      <div className="space-y-3">{posts.length ? posts.map((p) => <PostCard key={p.id} post={p} />) : <Empty title="No public posts yet" />}</div>
+      <FeedList feed={feed} empty={<EmptyFeed title="No posts yet" hint={`${rider.displayName} hasn’t posted anything you can see.`} />} />
     </div>
   )
 }

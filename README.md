@@ -1,7 +1,7 @@
-# BikerSpot — clickable UI prototype
+# BikerSpot
 
-Front-end-only prototype of the BikerSpot Master PRD (Home, Community, AI Ride Planner + Bike Passport, Bikes, Profile, Poster studio).
-All data is sample data held in the browser (`localStorage`); there is no backend.
+Prototype of the BikerSpot Master PRD (Home, Community, AI Ride Planner + Bike Passport, Bikes, Profile, Poster studio).
+**Accounts and the Community are real**, backed by Supabase (see below). Everything else is still sample data held in the browser (`localStorage`).
 
 ```bash
 npm install
@@ -12,12 +12,31 @@ npm run build    # typecheck + production build
 **Android app.** The same code ships as an Android app via Capacitor (`android/`). Install Android Studio, then run `npm run android:open` and press Run.
 Or download a ready-built debug APK from the **Android APK** workflow run on GitHub (Actions tab → latest run → `bikerspot-debug-apk`).
 
-Demo account: `neelrides` / `ride1234` (or register a new one — accounts live only in this browser).
+## Backend (Supabase) setup
+
+Accounts, profiles, communities, posts, replies, likes, follows and reports live in a Supabase project.
+The app needs two values: the project URL and its anon (publishable) key. The key is meant to be public;
+row level security in `supabase/migrations/` decides what each rider can read and write.
+
+1. Create a free project at [supabase.com](https://supabase.com).
+2. In the project's **SQL Editor**, run `supabase/migrations/20261009000000_community.sql`, then (optional) `supabase/seed.sql`
+   for starter brand, model and interest communities (they start empty: zero members, zero posts).
+3. **Authentication → Sign In / Providers → Email**: keep it on. "Confirm email" is on by default; riders then confirm by
+   email before their first sign-in. Set **Authentication → URL Configuration → Site URL** to where the web app is hosted.
+4. Copy `.env.example` to `.env.local` and fill in the URL and anon key (Project Settings → API), then `npm run dev`.
+5. For the Android APK built on GitHub, add the same two values as repository **variables**
+   (Settings → Secrets and variables → Actions → Variables): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`.
+
+Without these values the app still builds, and the sign-in screen shows a "Backend not connected" notice.
+
+Database security tests (they sign up throwaway users, so use a test project with email confirmation off, never production):
+`SUPABASE_URL=... SUPABASE_ANON_KEY=... npm run test:db`. `scripts/local-supabase/up.sh` runs a local stack for this.
 
 ## What is mocked
 - Maps are schematic SVG (production: MapLibre + licensed tiles/routing). Distances/durations are sample estimates.
 - Bike specs and prices are approximate sample data.
-- Auth, moderation, notifications and ride verification are simulated client-side. Rides logged by hand are always `Manual · unverified`.
+- Moderation of reports, notifications and ride verification are simulated or not built yet. Rides logged by hand are always `Manual · unverified`.
+- Rides, garage, highlights, photos and saved items are stored on the device only, and are cleared when a different rider signs in on it.
 
 ## Layout
 - `src/data/` sample destinations, routes, bikes, communities, posts
