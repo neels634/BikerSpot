@@ -1,6 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { X, Check, ShieldCheck, ShieldAlert, Satellite, BadgeCheck } from 'lucide-react'
-import { riderByUsername } from '../data/social'
 import type { Verification } from '../data/types'
 import { levelLabel, useStore } from '../store'
 
@@ -24,18 +23,22 @@ export const fmtHours = (h: number) => {
 }
 export const compact = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}k` : `${n}`)
 
-export function Avatar({ username, size = 40 }: { username: string; size?: number }) {
-  const r = riderByUsername(username)
-  const profileName = useStore((s) => s.profile.displayName)
-  const hue = r?.hue ?? 20
-  const name = username === 'neelrides' || !r ? profileName : r.name
+/** Stable colour for riders whose profile hue isn't at hand. */
+const hueOf = (u: string) => [...u].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 360, 7)
+
+export function Avatar({ username, name, hue, size = 40 }: { username: string; name?: string; hue?: number; size?: number }) {
+  const mine = useStore((s) => s.session === username)
+  const myName = useStore((s) => s.profile.displayName)
+  const myHue = useStore((s) => s.hue)
+  const label = (mine && myName) || name || username || '?'
+  const h = (mine ? myHue : null) ?? hue ?? hueOf(username)
   return (
     <div
       aria-hidden
       className="grid shrink-0 place-items-center rounded-full font-display font-bold text-white"
-      style={{ width: size, height: size, fontSize: size * 0.42, background: `linear-gradient(135deg, hsl(${hue} 70% 48%), hsl(${(hue + 40) % 360} 60% 28%))` }}
+      style={{ width: size, height: size, fontSize: size * 0.42, background: `linear-gradient(135deg, hsl(${h} 70% 48%), hsl(${(h + 40) % 360} 60% 28%))` }}
     >
-      {name.trim().charAt(0).toUpperCase()}
+      {label.trim().charAt(0).toUpperCase()}
     </div>
   )
 }

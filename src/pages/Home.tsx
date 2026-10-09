@@ -1,12 +1,15 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate, useOutletContext } from 'react-router-dom'
-import { ArrowRight, Bike, ChevronRight, Compass, MapPin, MessagesSquare, Mountain, Users } from 'lucide-react'
+import { ArrowRight, Bike, ChevronRight, Compass, MapPin, Mountain, Users } from 'lucide-react'
 import { Composer } from '../components/Composer'
-import { PostCard, RouteCard, feedTabs, matchFeedTab, type FeedTab } from '../components/cards'
+import { RouteCard } from '../components/cards'
+import { feedTabs } from '../community/feed'
+import { useFeed } from '../community/hooks'
+import { EmptyFeed, FeedList } from '../community/ui'
+import type { FeedTab } from '../community/types'
 import { Scene } from '../components/Scene'
 import { Tabs } from '../components/ui'
 import { routes } from '../data/destinations'
-import { useStore } from '../store'
 
 const tiles = [
   { to: '/explore', title: 'Find Routes', sub: 'Plan your next ride', icon: MapPin },
@@ -16,21 +19,12 @@ const tiles = [
 ]
 
 export default function HomePage() {
-  const s = useStore()
   const nav = useNavigate()
   const { openCompose } = useOutletContext<{ openCompose: () => void }>()
   const [tab, setTab] = useState<FeedTab>('all')
   const featured = [routes[1], routes[6], routes[4], routes[2], routes[13]]
 
-  const posts = useMemo(
-    () =>
-      [...s.posts]
-        .sort((a, b) => b.createdAt - a.createdAt)
-        // Private groups only show to their approved members.
-        .filter((p) => !p.communityId || p.communityId !== 'pune-weekenders' || s.membership[p.communityId] === 'active')
-        .filter((p) => matchFeedTab(tab, p)),
-    [s.posts, s.membership, tab],
-  )
+  const feed = useFeed({ tab })
 
   return (
     <div className="space-y-5">
@@ -71,20 +65,12 @@ export default function HomePage() {
           <div className="-mb-px"><Tabs<FeedTab> flush value={tab} onChange={setTab} tabs={feedTabs.map((t) => ({ id: t.id, label: t.label }))} /></div>
         </div>
         <div className="mb-3"><Composer /></div>
-        <div className="space-y-3">
-          {posts.length === 0 ? (
-            <div className="card grid place-items-center gap-1 px-6 py-14 text-center">
-              <MessagesSquare size={44} className="mb-2 text-ink/30" strokeWidth={1.4} />
-              <div className="font-bold">Be the first to start a conversation</div>
-              <p className="max-w-sm text-sm text-mute">Share your rides, ask questions, review bikes or post upcoming events.</p>
-              <button className="btn btn-primary mt-3 !px-7" onClick={openCompose}>Create a Post</button>
-            </div>
-          ) : (
-            posts.map((p) => <PostCard key={p.id} post={p} />)
-          )}
-        </div>
+        <FeedList
+          feed={feed}
+          empty={<EmptyFeed title="Be the first to start a conversation" hint="Share your rides, ask questions, review bikes or post upcoming events." action={<button className="btn btn-primary mt-3 !px-7" onClick={openCompose}>Create a Post</button>} />}
+        />
       </section>
-      <p className="flex items-center gap-1.5 pb-2 text-[11px] text-mute"><Compass size={12} /> Prototype build · sample data only. Route distances and bike specs are illustrative.</p>
+      <p className="flex items-center gap-1.5 pb-2 text-[11px] text-mute"><Compass size={12} /> Community posts are real and shared with every rider. Route distances and bike specs are illustrative sample data.</p>
     </div>
   )
 }

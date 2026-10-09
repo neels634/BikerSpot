@@ -4,8 +4,10 @@ import { BrowserRouter } from 'react-router-dom'
 import App from './App'
 import './index.css'
 import { setupNative } from './native'
+import { initAuth } from './backend/auth'
 
 setupNative()
+initAuth()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

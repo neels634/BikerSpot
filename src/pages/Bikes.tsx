@@ -1,11 +1,11 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Bike as BikeIcon, Check, ChevronLeft, ChevronRight, GitCompareArrows, Heart, Info, RotateCcw, Search, ThumbsDown, ThumbsUp, Users, X } from 'lucide-react'
 import { BikeCard } from '../components/cards'
 import { BikeArt, BrandBadge } from '../components/Scene'
 import { Empty, Hero, PageHeader, Tabs } from '../components/ui'
 import { bikeById, bikes } from '../data/bikes'
-import { communities } from '../data/social'
+import { useCommunity } from '../community/store'
 import type { Bike } from '../data/types'
 import { bikePhoto, slotPhoto } from '../data/photos'
 import { useStore } from '../store'
@@ -195,8 +195,11 @@ export function BikeDetail() {
   const { id } = useParams()
   const b = bikeById(id ?? '')
   const s = useStore()
+  const communities = useCommunity((c) => c.communities)
+  const loadCommunities = useCommunity((c) => c.loadCommunities)
+  useEffect(() => { void loadCommunities() }, [loadCommunities])
   if (!b) return <Empty title="Motorcycle not found" action={<Link className="btn btn-primary" to="/bikes">Back to Bikes</Link>} />
-  const comm = communities.find((c) => c.id === b.communityId)
+  const comm = b.communityId ? communities.find((c) => c.slug === b.communityId) : undefined
   const similar = bikes.filter((x) => x.id !== b.id && (x.category === b.category || Math.abs(x.cc - b.cc) < 80)).slice(0, 3)
   const fav = s.favBikes.includes(b.id)
   const cmp = s.compare.includes(b.id)
@@ -244,7 +247,7 @@ export function BikeDetail() {
         </div>
         <div className="space-y-5">
           {comm && (
-            <Link to={`/community/${comm.id}`} className="card block overflow-hidden transition-colors hover:border-accent/50">
+            <Link to={`/community/${comm.slug}`} className="card block overflow-hidden transition-colors hover:border-accent/50">
               <Hero hue={comm.hue} className="h-16" />
               <div className="p-4"><div className="mb-1 flex items-center gap-1.5 text-xs text-mute"><Users size={12} /> Related community</div><div className="font-display text-xl font-bold">{comm.name}</div></div>
             </Link>

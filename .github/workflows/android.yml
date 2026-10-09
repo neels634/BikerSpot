@@ -21,6 +21,7 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      # Backend settings come from the committed .env file.
       - run: npm run android:sync
       - name: Build debug APK
         working-directory: android

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-BikerSpot is a front-end-only clickable prototype (React 19 + Vite + Tailwind v4 + zustand + react-router v7). There is no backend: all data is sample data, and all state persists in the browser's `localStorage`. Auth, payments, moderation, ride verification, routing and "AI" planning are all simulated client-side. Demo login: `neelrides` / `ride1234`.
+BikerSpot is a prototype (React 19 + Vite + Tailwind v4 + zustand + react-router v7). **Accounts and the Community are real**, backed by Supabase (Auth + Postgres via `@supabase/supabase-js`); there is no other server code. Everything else is sample data persisted in `localStorage`, and payments, moderation, ride verification, routing and "AI" planning are simulated client-side. There is no demo login: riders sign up with email and password.
 
 ## Commands
 
@@ -14,7 +14,10 @@ npm run dev         # http://localhost:5173
 npm run typecheck   # tsc --noEmit
 npm test            # node:test suites (no test framework dependency)
 npm run build       # tsc -b && vite build
+npm run test:db     # RLS/security tests through the real API; needs SUPABASE_URL + SUPABASE_ANON_KEY
 ```
+
+The app reads `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` from the committed `.env`, which points at the production project (`jzjcdlohbvcycatjrfek`). `.env.local` (gitignored) overrides it; use that to point at the local stack, and never run `npm run test:db` against production. Without these values the login page shows a setup notice. supabase.co and Docker are not reachable from cloud sessions, so `scripts/local-supabase/up.sh` runs a local stack instead: Postgres 16, PostgREST and Supabase Auth binaries downloaded from GitHub, plus a proxy on `:54321`. It applies `supabase/migrations` and `supabase/seed.sql` on first start, auto-confirms sign-ups and prints the `VITE_*` values. Run `up.sh --reset` after changing a migration.
 
 Android app (Capacitor, wraps the built `dist/` web app):
 
@@ -38,7 +41,9 @@ Tests run on Node's built-in TypeScript type-stripping (Node 22+). `scripts/ts-r
 ## Architecture
 
 - `src/App.tsx` holds every route. All routes except `/login` and `/register` render inside `ProtectedLayout` (`src/components/Layout.tsx`), which provides the app shell and sidebar.
-- **Core app**: `src/pages/` has one file per module (Home, Community, Bikes, Profile, Poster, and so on). `src/data/` holds the sample datasets (destinations/routes, bikes, social). `src/store.ts` is the main persisted zustand store (`bikerspot-prototype-v2`), covering auth, rides, garage, posts and notifications. Stats, stamps and badges are *derived* from ride records rather than stored.
+- **Core app**: `src/pages/` has one file per module (Home, Community, Bikes, Profile, Poster, and so on). `src/data/` holds the sample datasets (destinations/routes, bikes). `src/store.ts` is the main persisted zustand store (`bikerspot-prototype-v2`). It mirrors the signed-in rider (`session` is the username, plus `userId`) and holds device-only data: rides, garage, highlights, saved items and notifications. `owner` records which rider that data belongs to, and it is wiped when a different rider signs in. Stats, stamps and badges are *derived* from ride records rather than stored. Booking and planner tests import this store, so it must not import Supabase code (which needs Vite's `import.meta.env`).
+- **Backend**: `src/backend/supabase.ts` is the single client (`backendReady`, `friendlyError`). `src/backend/auth.ts` listens to Supabase auth, loads the `profiles` row into the store, and handles sign-up (username in user metadata; a DB trigger creates the profile), sign-in and sign-out. `ProtectedLayout` waits for `useAuth().ready`. The schema and all security rules live in `supabase/migrations/`. Clients get **column-level grants** only, so ids, owners, slugs, categories and counters (`like_count`, `comment_count`, `member_count`, kept up by triggers) can't be written by the app. Add a new migration file for schema changes rather than editing the applied one. Hosted Supabase can't be reached from here, so the user applies migrations in the SQL Editor.
+- **Community module** (`src/community/`): `api.ts` makes every backend call (it throws `Error`s with rider-friendly messages). `feed.ts` holds the pure helpers (row mapping, tabs, sidebar grouping, `searchTerm` escaping for PostgREST filters) and is unit-tested. `store.ts` is a non-persisted cache of posts by id, likes, memberships and follows, with optimistic likes and follows. It reloads on sign-in, and `feedVersion` bumps make open feeds refetch. `hooks.ts` `useFeed` paginates by `created_at`, and `ui.tsx` has `PostCard` and `FeedList`. Communities are addressed by `slug` in URLs (`/community/:slug`). Private communities' names are visible to everyone, but their posts and members are visible only to active members.
 - **Feature modules** (`src/booking/` for Book Rides and `src/planner/` for the AI Ride Planner) are self-contained. Each one has its own `types.ts`, pure logic files, its own persisted store (`bikerspot-bookings-v1`, `bikerspot-planner-v1`), plus `ui/` and `pages/`. They read the core `useStore` for the current user but never modify the core store's shape. Follow this pattern for new modules.
 - **Pure logic is separated from UI and stores** so it can be unit-tested: `booking/service.ts` handles pricing, seat availability, booking/cancel and refunds, and `booking/search.ts` handles search. `planner/engine.ts` covers route generation and itinerary building, `refine.ts` turns plain-language instructions into preference changes, and `meetup.ts` contains the Meet-in-the-Middle solver.
 - **Swappable seams for future production work**: `booking/payment.ts` (the `PaymentProvider` interface plus a mock) and `planner/provider.ts` (the `PlannerProvider`). Today the planner provider wraps the offline rule engine. A real AI provider would run server-side, and its output would be checked with `validatePlan`. The UI reads `provider.kind` and `provider.liveRouting` to label itself.
@@ -49,6 +54,7 @@ Tests run on Node's built-in TypeScript type-stripping (Node 22+). `scripts/ts-r
 
 ## Conventions specific to this prototype
 
+- **Never put sample people, posts or member counts back into the Community.** Everything there comes from the database. Starter communities belong in `supabase/seed.sql` with zero members, labelled as rider-run (not affiliated with the brand).
 - **Be honest about simulated data.** Sample data is labelled as sample, the planner is labelled rule-based rather than AI, estimates are labelled as estimates, and hand-logged rides are always `Manual · unverified`. Unknown places are rejected rather than invented. Keep these labels when changing the UI or logic.
 - If you change the shape of a persisted store, handle older saved state. For example, `planner/store.ts` fills missing prefs fields from the defaults.
 - Images go in `public/images/` using the names in `public/images/README.txt`. Illustrated placeholders are used whenever a file is missing.

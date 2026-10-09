@@ -1,6 +1,7 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { Bell, ImageIcon, LogOut, RotateCcw, ShieldCheck, User } from 'lucide-react'
 import { useStore } from '../store'
+import { signOut } from '../backend/auth'
 import { PHOTO_CREDITS } from '../data/photos'
 
 export default function SettingsPage() {
@@ -24,10 +25,10 @@ export default function SettingsPage() {
         </Row>
         <Row icon={<Bell size={18} />} title="Notifications" sub="See activity from riders and communities"><Link to="/notifications" className="btn btn-ghost">Open</Link></Row>
         <Row icon={<ImageIcon size={18} />} title="Poster studio" sub="Turn a ride or route into a shareable graphic"><Link to="/poster" className="btn btn-ghost">Open</Link></Row>
-        <Row icon={<RotateCcw size={18} />} title="Reset demo data" sub="Restore the sample rides, posts and groups (prototype only)">
-          <button className="btn btn-danger" onClick={() => { if (confirm('Reset all prototype data in this browser?')) { s.resetDemo(); nav('/login') } }}>Reset</button>
+        <Row icon={<RotateCcw size={18} />} title="Clear device data" sub="Remove rides, garage, highlights and saved items stored on this device. Your account, posts and communities are not affected.">
+          <button className="btn btn-danger" onClick={() => { if (confirm('Clear the rides, garage and saved items stored on this device?')) { s.resetDemo(); s.say('Device data cleared') } }}>Clear</button>
         </Row>
-        <Row icon={<LogOut size={18} />} title="Sign out" sub="End this session on this device"><button className="btn btn-dark" onClick={() => { s.logout(); nav('/login') }}>Sign out</button></Row>
+        <Row icon={<LogOut size={18} />} title="Sign out" sub="End this session on this device"><button className="btn btn-dark" onClick={() => { void signOut(); nav('/login') }}>Sign out</button></Row>
       </div>
       <details className="card mt-4 p-4 text-sm">
         <summary className="cursor-pointer font-bold">Photo credits ({PHOTO_CREDITS.length})</summary>

@@ -1,0 +1,64 @@
+// Community domain types, as the app uses them. Rows come from the Supabase tables in supabase/migrations.
+
+export interface Author {
+  id: string
+  username: string
+  displayName: string
+  hue: number
+}
+
+export interface RiderProfile extends Author {
+  bio: string
+  location: string
+  createdAt: string
+}
+
+export type CommunityCategory = 'brand' | 'model' | 'interest' | 'group'
+export type Visibility = 'public' | 'private'
+
+export interface Community {
+  id: string
+  slug: string
+  name: string
+  description: string
+  category: CommunityCategory
+  brand: string | null
+  visibility: Visibility
+  rules: string[]
+  hue: number
+  ownerId: string | null
+  memberCount: number
+}
+
+export type Membership = 'active' | 'pending'
+
+export interface Member {
+  rider: Author
+  role: 'owner' | 'member'
+  status: Membership
+}
+
+export type PostType = 'text' | 'route' | 'ride' | 'question' | 'review' | 'event'
+
+export interface Post {
+  id: string
+  author: Author
+  community: { id: string; slug: string; name: string } | null
+  type: PostType
+  content: string
+  routeId: string | null
+  likeCount: number
+  commentCount: number
+  /** ISO timestamp; also the pagination cursor. */
+  createdAt: string
+}
+
+export interface Comment {
+  id: string
+  postId: string
+  author: Author
+  content: string
+  createdAt: string
+}
+
+export type FeedTab = 'all' | 'rides' | 'questions' | 'reviews' | 'events'

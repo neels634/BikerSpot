@@ -32,55 +32,6 @@ export interface Route {
   source: string
 }
 
-export interface Rider {
-  username: string
-  name: string
-  hue: number
-  bio: string
-  bike?: string
-  location: string
-}
-
-export interface Post {
-  id: string
-  author: string
-  communityId?: string
-  type: 'text' | 'image' | 'route' | 'ride' | 'question' | 'review' | 'event'
-  content: string
-  routeId?: string
-  hue?: number
-  createdAt: number
-  likes: number
-  reposts: number
-  commentCount: number
-}
-
-export interface Comment {
-  id: string
-  author: string
-  content: string
-  createdAt: number
-}
-
-export interface Community {
-  id: string
-  name: string
-  kind: 'Motorcycle' | 'Riding interest' | 'Fan space' | 'Friend group'
-  brand?: string
-  style?: string
-  location?: string
-  visibility: 'public' | 'private'
-  description: string
-  rules: string[]
-  members: number
-  hue: number
-  owner: string
-  custom?: boolean
-  official?: boolean
-  group?: 'brand' | 'creator' | 'model' | 'interest' | 'friends'
-  note?: string
-}
-
 export interface Bike {
   id: string
   brand: string
