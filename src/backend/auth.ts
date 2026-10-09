@@ -2,12 +2,16 @@
 // mirrors the signed-in rider into the app store (`session`, `userId`, profile name/bio/location).
 import { create } from 'zustand'
 import { useStore } from '../store'
-import { backendReady, friendlyError, supabase } from './supabase'
+import { Capacitor } from '@capacitor/core'
+import { backendReady, friendlyError, landingHash, supabase } from './supabase'
 
 export const USERNAME_RE = /^[a-z0-9_.]{3,20}$/
 
-/** `ready` turns true once the saved session (if any) has been checked, so routes don't flash the login page. */
-export const useAuth = create<{ ready: boolean }>(() => ({ ready: !backendReady }))
+/**
+ * `ready` turns true once the saved session (if any) has been checked, so routes don't flash the login page.
+ * `recovery` is true after the rider opened a password-reset link: they are signed in only to choose a new password.
+ */
+export const useAuth = create<{ ready: boolean; recovery: boolean }>(() => ({ ready: !backendReady, recovery: /type=recovery/.test(landingHash) }))
 
 async function loadRider(userId: string) {
   const { data, error } = await supabase.from('profiles').select('id, username, display_name, bio, location, hue').eq('id', userId).single()
@@ -30,7 +34,8 @@ export function initAuth() {
   started = true
   supabase.auth.onAuthStateChange((event, session) => {
     // Supabase advises against awaiting other Supabase calls inside this callback, so defer the profile load.
-    if (session?.user && (event === 'INITIAL_SESSION' || event === 'SIGNED_IN' || event === 'USER_UPDATED')) {
+    if (event === 'PASSWORD_RECOVERY') useAuth.setState({ recovery: true })
+    if (session?.user && (event === 'INITIAL_SESSION' || event === 'SIGNED_IN' || event === 'USER_UPDATED' || event === 'PASSWORD_RECOVERY')) {
       setTimeout(() => void loadRider(session.user.id), 0)
     } else if (!session) {
       useStore.getState().signOut()
@@ -70,6 +75,36 @@ export async function signUp(input: { email: string; password: string; username:
   if (error) return { ok: false, error: friendlyError(error, 'Couldn’t create your account. Try again.') }
   // With email confirmation on (Supabase's default) there is no session until the rider clicks the link.
   return { ok: true, needsConfirmation: !data.session }
+}
+
+/**
+ * Emails a password-reset link. Always reports success so the form doesn't reveal which emails have accounts.
+ * In the Android/iOS app the link can't come back into the app, so it opens the website (Supabase's Site URL),
+ * which then shows the "choose a new password" page.
+ */
+export async function requestPasswordReset(email: string): Promise<string | null> {
+  if (!backendReady) return 'BikerSpot isn’t connected to its backend yet.'
+  if (!/^\S+@\S+\.\S+$/.test(email.trim())) return 'Enter the email you signed up with.'
+  const redirectTo = Capacitor.isNativePlatform() ? undefined : `${location.origin}/reset-password`
+  const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), redirectTo ? { redirectTo } : undefined)
+  if (error && /rate limit|seconds/i.test(error.message)) return 'Too many reset emails. Wait a minute and try again.'
+  if (error && /fetch|network/i.test(error.message)) return friendlyError(error)
+  return null
+}
+
+/** Why a reset link didn't work, read from the fragment Supabase adds on failure (e.g. an expired link). */
+export function resetLinkError(): string | null {
+  const p = new URLSearchParams(landingHash.replace(/^#/, ''))
+  if (!p.get('error') && !p.get('error_code')) return null
+  return p.get('error_code') === 'otp_expired' ? 'This reset link has expired or was already used.' : (p.get('error_description')?.replace(/\+/g, ' ') ?? 'This reset link isn’t valid.')
+}
+
+export async function setNewPassword(password: string): Promise<string | null> {
+  if (password.length < 8) return 'Password must be at least 8 characters.'
+  const { error } = await supabase.auth.updateUser({ password })
+  if (error) return /different from the old/i.test(error.message) ? 'Choose a password different from your old one.' : friendlyError(error, 'Couldn’t change your password. Request a new link and try again.')
+  useAuth.setState({ recovery: false })
+  return null
 }
 
 export async function signOut() {

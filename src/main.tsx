@@ -5,9 +5,11 @@ import App from './App'
 import './index.css'
 import { setupNative } from './native'
 import { initAuth } from './backend/auth'
+import { initRidesSync } from './rides/sync'
 
 setupNative()
 initAuth()
+initRidesSync()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

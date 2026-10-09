@@ -1,7 +1,8 @@
 import { lazy, Suspense } from 'react'
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { useAuth } from './backend/auth'
 import { NotificationsPage, ProtectedLayout } from './components/Layout'
-import { Login, Register } from './pages/Auth'
+import { ForgotPassword, Login, Register, ResetPassword } from './pages/Auth'
 import HomePage from './pages/Home'
 import CommunityPage from './pages/Community'
 import PlannerPage from './planner/pages/PlannerPage'
@@ -24,11 +25,22 @@ const RouteOptionsPage = lazy(() => import('./planner/pages/LibraryPages').then(
 const LibraryRouteDetailPage = lazy(() => import('./planner/pages/LibraryPages').then((m) => ({ default: m.LibraryRouteDetailPage })))
 const lazyPage = (el: React.ReactNode) => <Suspense fallback={<div className="skeleton h-96" />}>{el}</Suspense>
 
+/** A password-reset link signs the rider in for one purpose: send them to choose a new password wherever they landed. */
+function RecoveryRedirect() {
+  const recovery = useAuth((a) => a.recovery)
+  const { pathname } = useLocation()
+  return recovery && pathname !== '/reset-password' ? <Navigate to="/reset-password" replace /> : null
+}
+
 export default function App() {
   return (
+    <>
+    <RecoveryRedirect />
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
       <Route element={<ProtectedLayout />}>
         <Route path="/" element={<HomePage />} />
         <Route path="/community" element={<CommunityPage />} />
@@ -59,5 +71,6 @@ export default function App() {
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </>
   )
 }

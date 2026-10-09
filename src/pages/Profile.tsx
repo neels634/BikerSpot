@@ -7,7 +7,7 @@ import { Avatar, Empty, Field, Hero, Modal, Stat, Tabs, VerificationTag, fmtDate
 import { LogRide } from './Explore'
 import { achievements, bikeById, bikeName, bikes } from '../data/bikes'
 import { destById, routeById, routes } from '../data/destinations'
-import type { Achievement } from '../data/types'
+import type { Achievement, Ride } from '../data/types'
 import { destPhoto } from '../data/photos'
 import { deriveBadges, deriveStats, useStore, type Highlight } from '../store'
 import { saveProfile } from '../backend/auth'
@@ -16,6 +16,7 @@ import { useFeed } from '../community/hooks'
 import { useCommunity } from '../community/store'
 import { EmptyFeed, FeedList } from '../community/ui'
 import type { RiderProfile as Rider } from '../community/types'
+import { deleteRide, fetchRides } from '../rides/api'
 
 /** Post/follower counts for a rider, refreshed when the rider or their follow state changes. */
 function useRiderStats(userId: string | null, refreshKey: unknown = null) {
@@ -306,7 +307,7 @@ function Rides({ onLog, publicView }: { onLog: () => void; publicView: boolean }
                 {!publicView && (
                   <div className="flex gap-1">
                     <Link to={`/poster?ride=${r.id}`} className="rounded-full p-2 text-mute hover:bg-surface-2 hover:text-ink" aria-label="Make poster" title="Make poster"><ImageIcon size={17} /></Link>
-                    <button className="rounded-full p-2 text-mute hover:bg-surface-2 hover:text-bad" aria-label="Delete ride" title="Delete ride" onClick={() => confirm('Delete this ride? Stats and badges will be recalculated.') && s.deleteRide(r.id)}><Trash2 size={17} /></button>
+                    <button className="rounded-full p-2 text-mute hover:bg-surface-2 hover:text-bad" aria-label="Delete ride" title="Delete ride" onClick={() => { if (confirm('Delete this ride? Stats and badges will be recalculated.')) deleteRide(r.id).then(() => s.removeRide(r.id), (e: Error) => s.say(e.message)) }}><Trash2 size={17} /></button>
                   </div>
                 )}
               </article>
@@ -558,6 +559,15 @@ export function RiderProfile() {
   const toggleFollow = useCommunity((c) => c.toggleFollow)
   const stats = useRiderStats(rider?.id ?? null, following)
   const feed = useFeed({ authorId: rider?.id }, !!rider)
+  const [rides, setRides] = useState<Ride[] | null>(null)
+  useEffect(() => {
+    if (!rider) return
+    let live = true
+    setRides(null)
+    // Only rides this rider shared with us come back: public ones, plus followers-only ones if we follow them.
+    fetchRides(rider.id).then((r) => live && setRides(r), () => live && setRides([]))
+    return () => { live = false }
+  }, [rider, following])
 
   useEffect(() => {
     if (!username || username === session) return
@@ -588,8 +598,39 @@ export function RiderProfile() {
           </div>
         </div>
       </div>
-      <h2 className="mb-3 font-display text-2xl font-bold">Posts</h2>
+      <RiderRides rides={rides} name={rider.displayName} />
+      <h2 className="mb-3 font-display text-2xl font-bold text-white">Posts</h2>
       <FeedList feed={feed} empty={<EmptyFeed title="No posts yet" hint={`${rider.displayName} hasn’t posted anything you can see.`} />} />
     </div>
+  )
+}
+
+function RiderRides({ rides, name }: { rides: Ride[] | null; name: string }) {
+  if (!rides) return null
+  const done = rides.filter((r) => r.completed)
+  const km = Math.round(done.reduce((a, r) => a + r.km, 0))
+  return (
+    <section className="mb-6">
+      <h2 className="mb-3 font-display text-2xl font-bold text-white">Rides <span className="text-base font-semibold text-white/60">· {done.length} ride{done.length === 1 ? '' : 's'} · {km.toLocaleString('en-IN')} km</span></h2>
+      {rides.length === 0 ? (
+        <p className="card p-4 text-sm text-mute">{name} hasn’t shared any rides with you.</p>
+      ) : (
+        <div className="card divide-y divide-line">
+          {rides.slice(0, 5).map((r) => {
+            const route = r.routeId ? routeById(r.routeId) : undefined
+            return (
+              <div key={r.id} className="flex flex-wrap items-center gap-3 p-3.5">
+                <div className="min-w-0 flex-1">
+                  <div className="font-semibold">{r.title}</div>
+                  <div className="text-xs text-mute">{fmtDate(r.date)}{route ? ` · ${route.name}` : ''}{r.bikeId ? ` · ${bikeName(r.bikeId)}` : ''}</div>
+                </div>
+                <VerificationTag level={r.verification} />
+                <div className="w-20 text-right font-display text-lg font-extrabold">{r.km} km</div>
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </section>
   )
 }

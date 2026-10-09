@@ -9,8 +9,12 @@ const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
 /** False when the app was built without backend settings; sign-in and the community show a setup notice. */
 export const backendReady = !!(url && key)
 
+/** The URL fragment the app was opened with, captured before Supabase consumes it (email links carry errors there). */
+export const landingHash = typeof location === 'undefined' ? '' : location.hash
+
+// detectSessionInUrl lets email links (confirm sign-up, reset password) sign the rider in when they land on the site.
 export const supabase = createClient(url || 'http://backend-not-configured.invalid', key || 'missing-anon-key', {
-  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
 })
 
 /** Turns a Supabase/PostgREST error into a sentence a rider can act on. */

@@ -6,6 +6,8 @@ import { Avatar, Empty, Field, Modal, VerificationTag, fmtHours } from '../compo
 import { collections, destById, routeById, routes } from '../data/destinations'
 import { bikes } from '../data/bikes'
 import { deriveStamps, levelLabel, useStore } from '../store'
+import { logRide } from '../rides/api'
+import { validateRide } from '../rides/map'
 
 // The old Explore search page was replaced by the AI Ride Planner (src/planner). The route detail, Bike Passport and
 // ride-logging pieces below stay here because Profile, Community and Search link to them.
@@ -125,18 +127,26 @@ export function LogRide({ routeId, onClose }: { routeId?: string; onClose: () =>
   const [visibility, setVisibility] = useState<'public' | 'followers' | 'private'>('public')
   const [title, setTitle] = useState('')
   const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
   return (
     <Modal title="Log a ride" onClose={onClose}>
       <form
         className="space-y-4"
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault()
           const k = Number(km)
-          if (!k || k <= 0) return setErr('Enter the distance you rode.')
-          if (k > route.km * 3) return setErr(`That looks implausible for this route (${route.km} km).`)
-          if (date > today) return setErr('Ride date cannot be in the future.')
-          s.addRide({ routeId: rid, title: title.trim() || route.name, date: new Date(date).toISOString(), km: k, hours: hours ? Number(hours) : undefined, bikeId: bikeId || undefined, visibility })
-          onClose()
+          const invalid = validateRide({ km: k, date, routeKm: route.km, today })
+          if (invalid) return setErr(invalid)
+          setBusy(true)
+          setErr('')
+          try {
+            const saved = await logRide({ routeId: rid, title: title.trim() || route.name, date, km: k, hours: hours ? Number(hours) : undefined, bikeId: bikeId || undefined, visibility })
+            s.addRide(saved)
+            onClose()
+          } catch (e2) {
+            setErr(e2 instanceof Error ? e2.message : 'Couldn’t save your ride. Try again.')
+            setBusy(false)
+          }
         }}
       >
         {err && <div role="alert" className="text-sm text-bad">{err}</div>}
@@ -156,7 +166,7 @@ export function LogRide({ routeId, onClose }: { routeId?: string; onClose: () =>
           <select className="input" value={visibility} onChange={(e) => setVisibility(e.target.value as 'public')}><option value="public">Public</option><option value="followers">Followers only</option><option value="private">Only me</option></select>
         </Field>
         <div className="rounded-xl border border-warn/30 bg-[#fbf3de] p-3 text-xs text-[#7a5a10]">Manually logged rides are labelled <strong>Manual · unverified</strong>. They count toward your statistics but are never shown as GPS-verified.</div>
-        <div className="flex justify-end gap-2"><button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button><button className="btn btn-primary">Log ride</button></div>
+        <div className="flex justify-end gap-2"><button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Log ride'}</button></div>
       </form>
     </Modal>
   )
