@@ -9,6 +9,9 @@ npm run dev      # http://localhost:5173
 npm run build    # typecheck + production build
 ```
 
+**Android app.** The same code ships as an Android app via Capacitor (`android/`). Install Android Studio, then run `npm run android:open` and press Run.
+Or download a ready-built debug APK from the **Android APK** workflow run on GitHub (Actions tab → latest run → `bikerspot-debug-apk`).
+
 Demo account: `neelrides` / `ride1234` (or register a new one — accounts live only in this browser).
 
 ## What is mocked
