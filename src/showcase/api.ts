@@ -2,6 +2,7 @@
 // (supabase/migrations/*_garage_photos.sql) decide who can see them, based on the owner's profile visibility.
 import { friendlyError, supabase } from '../backend/supabase'
 import type { GarageEntry, Highlight, ProfileData } from '../store'
+import { removePhotos, signPhotos as signLinks, uploadPhoto as uploadFile } from '../media/upload'
 import { GARAGE_SELECT, HIGHLIGHT_SELECT, PHOTO_BUCKET, PHOTO_SELECT, garageRow, highlightRow, photoPath, toGarage, toHighlight, type Photo } from './map'
 
 type Err = { message?: string; code?: string } | null
@@ -22,7 +23,7 @@ export async function fetchShowcase(userId: string): Promise<Showcase> {
   if (h.error) fail(h.error, 'Couldn’t load ride highlights.')
   if (p.error) fail(p.error, 'Couldn’t load photos.')
   return {
-    garage: (g.data ?? []).map((r) => toGarage(r as Record<string, unknown>)),
+    garage: await signGarage((g.data ?? []).map((r) => toGarage(r as Record<string, unknown>))),
     highlights: (h.data ?? []).map((r) => toHighlight(r as Record<string, unknown>)),
     photos: await signPhotos((p.data ?? []) as { id: string; path: string; caption: string }[]),
   }
@@ -37,15 +38,39 @@ async function signPhotos(rows: { id: string; path: string; caption: string }[])
   return rows.filter((r) => url.get(r.path)).map((r) => ({ id: r.id, path: r.path, caption: r.caption || undefined, src: url.get(r.path)! }))
 }
 
-export async function addBike(g: Omit<GarageEntry, 'id'>): Promise<GarageEntry> {
-  const { data, error } = await supabase.from('garage_bikes').insert(garageRow(g)).select(GARAGE_SELECT).single()
-  if (error || !data) fail(error, 'Couldn’t add the bike.')
-  return toGarage(data as Record<string, unknown>)
+/** Bike photos live in the same private bucket as ride photos, so they follow the owner's profile visibility. */
+async function signGarage(list: GarageEntry[]): Promise<GarageEntry[]> {
+  const urls = await signLinks(PHOTO_BUCKET, list.flatMap((g) => (g.photoPath ? [g.photoPath] : [])))
+  return list.map((g) => (g.photoPath ? { ...g, photoSrc: urls.get(g.photoPath) } : g))
 }
 
-export async function removeBike(id: string) {
-  const { error } = await supabase.from('garage_bikes').delete().eq('id', id)
+/** Adds a bike. A prepared JPEG, if given, is uploaded first and removed again if saving the bike fails. */
+export async function addBike(g: Omit<GarageEntry, 'id'>, photo?: Blob): Promise<GarageEntry> {
+  const path = photo ? await uploadFile(PHOTO_BUCKET, photo) : null
+  const { data, error } = await supabase.from('garage_bikes').insert({ ...garageRow(g), photo_path: path }).select(GARAGE_SELECT).single()
+  if (error || !data) {
+    if (path) await removePhotos(PHOTO_BUCKET, [path])
+    fail(error, 'Couldn’t add the bike.')
+  }
+  return (await signGarage([toGarage(data as Record<string, unknown>)]))[0]
+}
+
+/** Sets, replaces or (with null) removes a bike's photo. The old file is deleted only after the row is saved. */
+export async function setBikePhoto(bike: GarageEntry, photo: Blob | null): Promise<GarageEntry> {
+  const path = photo ? await uploadFile(PHOTO_BUCKET, photo) : null
+  const { data, error } = await supabase.from('garage_bikes').update({ photo_path: path }).eq('id', bike.id).select(GARAGE_SELECT)
+  if (error || !data?.length) {
+    if (path) await removePhotos(PHOTO_BUCKET, [path])
+    fail(error, 'Couldn’t save the photo.')
+  }
+  if (bike.photoPath) await removePhotos(PHOTO_BUCKET, [bike.photoPath])
+  return (await signGarage([toGarage(data![0] as Record<string, unknown>)]))[0]
+}
+
+export async function removeBike(bike: Pick<GarageEntry, 'id' | 'photoPath'>) {
+  const { error } = await supabase.from('garage_bikes').delete().eq('id', bike.id)
   if (error) fail(error, 'Couldn’t remove the bike.')
+  if (bike.photoPath) await removePhotos(PHOTO_BUCKET, [bike.photoPath])
 }
 
 /** One highlight per kind: updates it if it exists, otherwise adds it. */

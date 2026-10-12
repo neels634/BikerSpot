@@ -8,6 +8,10 @@ describe('showcase mapping', () => {
   it('maps garage rows both ways', () => {
     const g = toGarage({ id: 'x', bike_id: 're-himalayan-450', status: 'owned', year: 2024, nickname: '', mods: 'Crash guard' })
     assert.deepEqual(g, { id: 'x', bikeId: 're-himalayan-450', status: 'owned', year: 2024, nickname: undefined, mods: 'Crash guard' })
+    const photo = photoPath(RIDE, RIDE)
+    assert.equal(toGarage({ id: 'x', bike_id: 'b', status: 'owned', photo_path: photo }).photoPath, photo)
+    assert.equal(toGarage({ id: 'x', bike_id: 'b', status: 'owned', photo_path: '../other/file.png' }).photoPath, undefined, 'malformed path ignored')
+    assert.ok(!('photo_path' in garageRow({ bikeId: 'b', status: 'owned', photoPath: photo })), 'photos are set by setBikePhoto, not the edit form')
     assert.deepEqual(garageRow({ bikeId: 'b', status: 'dream', nickname: '  Yeti  ' }), { bike_id: 'b', status: 'dream', year: null, nickname: 'Yeti', mods: '' })
   })
 

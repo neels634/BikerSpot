@@ -1,4 +1,5 @@
 // Pure helpers for the community: row mapping, feed tabs, sidebar grouping, search terms. No I/O here.
+import { POST_PHOTO_LIMIT, toPhotoPaths } from '../media/paths.ts'
 import type { Author, Comment, Community, Membership, Post, PostType, RiderProfile, FeedTab } from './types.ts'
 
 export const feedTabs: { id: FeedTab; label: string }[] = [
@@ -24,7 +25,7 @@ export const postTypeLabel: Partial<Record<PostType, string>> = { question: 'Que
 
 /** The columns every post query selects, with its author and community embedded. */
 export const POST_SELECT =
-  'id, type, content, route_id, like_count, comment_count, created_at, author:profiles!posts_author_id_fkey(id, username, display_name, hue, avatar_url), community:communities(id, slug, name)'
+  'id, type, content, route_id, images, like_count, comment_count, created_at, author:profiles!posts_author_id_fkey(id, username, display_name, hue, avatar_url), community:communities(id, slug, name)'
 export const COMMUNITY_SELECT = 'id, slug, name, description, category, brand, visibility, rules, hue, owner_id, member_count'
 
 type Row = Record<string, unknown>
@@ -52,6 +53,8 @@ export function toPost(r: Row): Post {
     type: r.type as PostType,
     content: String(r.content),
     routeId: (r.route_id as string | null) ?? null,
+    images: toPhotoPaths(r.images),
+    imageUrls: [],
     likeCount: Number(r.like_count ?? 0),
     commentCount: Number(r.comment_count ?? 0),
     createdAt: String(r.created_at),
@@ -114,9 +117,10 @@ export function searchTerm(q: string) {
   return q.replace(/[,()"\\:*]/g, ' ').replace(/[%_]/g, (m) => `\\${m}`).replace(/\s+/g, ' ').trim().slice(0, 40)
 }
 
-export function validatePost(content: string) {
+export function validatePost(content: string, photoCount = 0) {
   const t = content.trim()
-  if (!t) return 'Write something first.'
+  if (!t && photoCount === 0) return 'Write something or add a photo first.'
+  if (photoCount > POST_PHOTO_LIMIT) return `Add at most ${POST_PHOTO_LIMIT} photos.`
   if (t.length > 500) return 'Posts can be at most 500 characters.'
   return null
 }

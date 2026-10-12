@@ -1,12 +1,13 @@
 // Garage, ride highlights and ride photos: row mapping and checks that mirror the database rules in
 // supabase/migrations/*_garage_photos.sql. Pure: no I/O.
 import type { GarageEntry, Highlight } from '../store.ts'
+import { isPhotoPath } from '../media/paths.ts'
 
 type Row = Record<string, unknown>
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 export const isUuid = (id: string | undefined) => !!id && UUID.test(id)
 
-export const GARAGE_SELECT = 'id, bike_id, status, year, nickname, mods'
+export const GARAGE_SELECT = 'id, bike_id, status, year, nickname, mods, photo_path'
 export const HIGHLIGHT_SELECT = 'kind, title, description, location, ride_id'
 export const PHOTO_SELECT = 'id, path, caption, created_at'
 export const PHOTO_BUCKET = 'ride-photos'
@@ -18,6 +19,7 @@ export function toGarage(r: Row): GarageEntry {
   return {
     id: String(r.id), bikeId: String(r.bike_id), status: r.status as GarageEntry['status'],
     year: typeof r.year === 'number' ? r.year : undefined, nickname: (r.nickname as string) || undefined, mods: (r.mods as string) || undefined,
+    ...(isPhotoPath(r.photo_path) && { photoPath: r.photo_path }),
   }
 }
 export const garageRow = (g: Omit<GarageEntry, 'id'>) => ({

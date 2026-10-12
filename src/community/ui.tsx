@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronRight, Flag, Heart, Loader2, Lock, MessageCircle, MessagesSquare, MoreHorizontal, RefreshCw, Route as RouteIcon, Share2, Trash2, Users } from 'lucide-react'
-import { Avatar, Hero, compact, fmtHours, timeAgo } from '../components/ui'
+import { Avatar, Hero, Modal, compact, fmtHours, timeAgo } from '../components/ui'
 import { BrandBadge } from '../components/Scene'
 import { destPhoto } from '../data/photos'
 import { destById, routeById } from '../data/destinations'
@@ -94,7 +94,9 @@ export function PostCard({ post: initial, defaultOpen = false }: { post: Post; d
             </div>
           </div>
 
-          <p className="mt-2 whitespace-pre-wrap break-words text-[15px] leading-relaxed">{reported ? <em className="text-mute">You reported this post. It’s hidden for you.</em> : post.content}</p>
+          {(post.content.trim() || reported) && <p className="mt-2 whitespace-pre-wrap break-words text-[15px] leading-relaxed">{reported ? <em className="text-mute">You reported this post. It’s hidden for you.</em> : post.content}</p>}
+
+          {post.imageUrls.some(Boolean) && !reported && <PostPhotos urls={post.imageUrls.filter(Boolean)} author={post.author.displayName} />}
 
           {route && !reported && (
             <Link to={`/explore/${route.id}`} className="mt-3 flex items-center gap-3 rounded-xl border border-line bg-surface-2 p-3 transition-colors hover:border-accent/50">
@@ -243,5 +245,40 @@ export function EmptyFeed({ title, hint, action }: { title: string; hint: string
       <p className="max-w-sm text-sm text-mute">{hint}</p>
       {action}
     </div>
+  )
+}
+
+/** 1–4 post photos in a tidy grid; tapping one opens it full size. */
+function PostPhotos({ urls, author }: { urls: string[]; author: string }) {
+  const [open, setOpen] = useState<number | null>(null)
+  const n = urls.length
+  const grid = n === 1 ? 'grid-cols-1' : 'grid-cols-2'
+  return (
+    <>
+      <div className={`mt-3 grid gap-1.5 overflow-hidden rounded-xl ${grid}`}>
+        {urls.map((u, i) => (
+          <button
+            key={i}
+            type="button"
+            onClick={() => setOpen(i)}
+            aria-label={`Open photo ${i + 1} of ${n}`}
+            className={`relative block overflow-hidden bg-surface-2 ${n === 1 ? 'aspect-[4/3] max-h-[460px]' : 'aspect-square'} ${n === 3 && i === 0 ? 'row-span-2 !aspect-auto' : ''}`}
+          >
+            <img src={u} alt={`Photo ${i + 1} posted by ${author}`} loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover transition-transform hover:scale-[1.02]" />
+          </button>
+        ))}
+      </div>
+      {open !== null && (
+        <Modal title={`Photo ${open + 1} of ${n}`} onClose={() => setOpen(null)} wide>
+          <img src={urls[open]} alt={`Photo ${open + 1} posted by ${author}`} className="max-h-[70vh] w-full rounded-lg bg-surface-2 object-contain" />
+          {n > 1 && (
+            <div className="mt-3 flex justify-between">
+              <button className="btn btn-ghost" disabled={open === 0} onClick={() => setOpen(open - 1)}>Previous</button>
+              <button className="btn btn-ghost" disabled={open === n - 1} onClick={() => setOpen(open + 1)}>Next</button>
+            </div>
+          )}
+        </Modal>
+      )}
+    </>
   )
 }

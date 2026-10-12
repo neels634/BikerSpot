@@ -9,9 +9,11 @@ import { achievements, bikeById, bikeName, bikes } from '../data/bikes'
 import { destById, routeById, routes } from '../data/destinations'
 import type { Achievement, Ride } from '../data/types'
 import { destPhoto } from '../data/photos'
-import { deriveBadges, deriveStats, useStore, type Highlight } from '../store'
+import { deriveBadges, deriveStats, useStore, type GarageEntry, type Highlight } from '../store'
 import { saveProfile } from '../backend/auth'
-import { addBike, addPhoto, removeBike, removeHighlight, removePhoto, saveHighlight, setVisibility } from '../showcase/actions'
+import { addBike, addPhoto, removeBike, removeHighlight, removePhoto, saveHighlight, setBikePhoto, setVisibility } from '../showcase/actions'
+import { toJpeg } from '../showcase/image'
+import { PhotoButtons } from '../media/PhotoButtons'
 import { fetchShowcase, type Showcase } from '../showcase/api'
 import { ridingSinceLabel } from '../profile/fields'
 import { ProfileForm, useMyDetails } from '../profile/ProfileForm'
@@ -161,10 +163,14 @@ function Overview({ go, onLog, onEdit, publicView }: { go: (t: TabId) => void; o
         <Panel title="My Bike" right={!publicView && b && <LinkBtn onClick={() => go('garage')}><Pencil size={12} /> Edit</LinkBtn>}>
           {b ? (
             <>
-              <div className="grid grid-cols-[1fr_62px] gap-2">
-                <BikeArt hue={b.hue} bikeId={b.id} className="h-40 rounded-lg" />
-                <div className="flex flex-col gap-2">{[0, 1, 2].map((i) => <BikeArt key={i} hue={(b.hue + i * 40) % 360} bikeId={i === 0 ? b.id : undefined} className="h-[48px] rounded-md" />)}</div>
-              </div>
+              {bike?.photoSrc ? (
+                <BikePhoto g={bike} className="h-40 w-full rounded-lg" fallback={<BikeArt hue={b.hue} bikeId={b.id} className="h-40 rounded-lg" />} />
+              ) : (
+                <div className="grid grid-cols-[1fr_62px] gap-2">
+                  <BikeArt hue={b.hue} bikeId={b.id} className="h-40 rounded-lg" />
+                  <div className="flex flex-col gap-2">{[0, 1, 2].map((i) => <BikeArt key={i} hue={(b.hue + i * 40) % 360} bikeId={i === 0 ? b.id : undefined} className="h-[48px] rounded-md" />)}</div>
+                </div>
+              )}
               <div className="mt-3 text-[15px] font-extrabold">{b.brand} {b.model}</div>
               <div className="text-xs text-mute">{b.category} · {b.cc ? `${b.cc} cc` : 'Electric'}</div>
               <div className="mt-2 flex gap-4 text-xs text-mute"><span className="flex items-center gap-1"><Gauge size={13} /> {b.cc ? `${b.cc} cc` : '—'}</span><span className="flex items-center gap-1"><Zap size={13} /> {b.bhp ? `${b.bhp} hp` : '—'}</span><span className="flex items-center gap-1"><BikeIcon size={13} /> {b.category}</span></div>
@@ -480,25 +486,58 @@ function Garage({ publicView }: { publicView: boolean }) {
       {!publicView && <div className="mb-4 flex justify-end"><button className="btn btn-primary" onClick={() => setAdd(true)}><Plus size={15} /> Add motorcycle</button></div>}
       {s.garage.length === 0 ? <Empty title="Your garage is empty" hint="Add the bikes you own, have ridden, or dream of." /> : (
         <div className="grid gap-4 sm:grid-cols-2">
-          {s.garage.map((g) => {
-            const b = bikeById(g.bikeId)
-            if (!b) return null
-            return (
-              <article key={g.id} className="card overflow-hidden">
-                <Hero hue={b.hue} className="grid h-24 place-items-center"><div className="relative font-display text-2xl font-extrabold text-white">{b.brand} {b.model}</div></Hero>
-                <div className="p-4">
-                  <div className="flex items-center justify-between"><span className={`tag ${g.status === 'owned' ? 'bg-accent/20 text-accent' : 'bg-surface-2 text-mute'}`}>{label[g.status]}</span>{g.year && <span className="text-xs text-mute">{g.year}</span>}</div>
-                  {g.nickname && <div className="mt-2 font-display text-xl font-bold">“{g.nickname}”</div>}
-                  {g.mods && <div className="mt-1 flex items-start gap-1.5 text-xs text-mute"><Wrench size={12} className="mt-0.5 shrink-0" /> {g.mods}</div>}
-                  {!publicView && <button className="mt-3 text-xs text-mute hover:text-bad" onClick={() => void removeBike(g.id).then((e) => e && s.say(e))}>Remove</button>}
-                </div>
-              </article>
-            )
-          })}
+          {s.garage.map((g) => <GarageCard key={g.id} g={g} label={label[g.status]} editable={!publicView} />)}
         </div>
       )}
       {add && <AddGarage onClose={() => setAdd(false)} />}
     </div>
+  )
+}
+
+/** The rider's own bike photo, or the fallback artwork when there is none or its signed link has expired. */
+function BikePhoto({ g, className, fallback }: { g: GarageEntry; className: string; fallback: React.ReactNode }) {
+  const [broken, setBroken] = useState(false)
+  useEffect(() => setBroken(false), [g.photoSrc])
+  const b = bikeById(g.bikeId)
+  if (!g.photoSrc || broken) return <>{fallback}</>
+  return <img src={g.photoSrc} alt={`${b ? `${b.brand} ${b.model}` : 'Bike'}${g.nickname ? ` “${g.nickname}”` : ''}`} loading="lazy" onError={() => setBroken(true)} className={`object-cover ${className}`} />
+}
+
+function GarageCard({ g, label, editable }: { g: GarageEntry; label: string; editable: boolean }) {
+  const say = useStore((s) => s.say)
+  const [busy, setBusy] = useState(false)
+  const b = bikeById(g.bikeId)
+  if (!b) return null
+  const title = `${b.brand} ${b.model}`
+  const act = async (fn: () => Promise<string | null>) => {
+    setBusy(true)
+    const failed = await fn()
+    setBusy(false)
+    if (failed) say(failed)
+  }
+  const hero = <Hero hue={b.hue} className="grid h-24 place-items-center"><div className="relative font-display text-2xl font-extrabold text-white">{title}</div></Hero>
+  return (
+    <article className="card overflow-hidden">
+      {g.photoSrc ? (
+        <div className="relative aspect-[16/9] bg-surface-2">
+          <BikePhoto g={g} className="absolute inset-0 h-full w-full" fallback={<div className="absolute inset-0">{hero}</div>} />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-4 pb-2.5 pt-8 font-display text-xl font-extrabold text-white">{title}</div>
+        </div>
+      ) : hero}
+      <div className="p-4">
+        <div className="flex items-center justify-between"><span className={`tag ${g.status === 'owned' ? 'bg-accent/20 text-accent' : 'bg-surface-2 text-mute'}`}>{label}</span>{g.year && <span className="text-xs text-mute">{g.year}</span>}</div>
+        {g.nickname && <div className="mt-2 font-display text-xl font-bold">“{g.nickname}”</div>}
+        {g.mods && <div className="mt-1 flex items-start gap-1.5 text-xs text-mute"><Wrench size={12} className="mt-0.5 shrink-0" /> {g.mods}</div>}
+        {editable && (
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-mute">
+            <PhotoButtons variant="link" max={1} disabled={busy} onPicked={(bl) => void act(() => setBikePhoto(g.id, bl[0]))} onError={say} cameraLabel={g.photoPath ? 'Retake' : 'Take photo'} galleryLabel={g.photoPath ? 'Change photo' : 'Add photo'} />
+            {g.photoPath && <button className="hover:text-ink disabled:opacity-40" disabled={busy} onClick={() => void act(() => setBikePhoto(g.id, null))}>Remove photo</button>}
+            <button className="ml-auto hover:text-bad disabled:opacity-40" disabled={busy} onClick={() => void act(() => removeBike(g.id))}>Remove bike</button>
+            {busy && <Loader2 size={14} className="animate-spin text-accent" aria-label="Saving" />}
+          </div>
+        )}
+      </div>
+    </article>
   )
 }
 
@@ -508,14 +547,25 @@ function AddGarage({ onClose }: { onClose: () => void }) {
   const [year, setYear] = useState('')
   const [nickname, setNickname] = useState('')
   const [mods, setMods] = useState('')
+  const [photo, setPhoto] = useState<{ jpeg: Blob; url: string } | null>(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+  useEffect(() => () => { if (photo) URL.revokeObjectURL(photo.url) }, [photo])
+  const pickPhoto = async (picked: Blob) => {
+    setErr('')
+    try {
+      const jpeg = await toJpeg(picked)
+      setPhoto({ jpeg, url: URL.createObjectURL(jpeg) })
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Couldn’t use that photo.')
+    }
+  }
   return (
     <Modal title="Add to garage" onClose={onClose}>
       <form className="space-y-4" onSubmit={async (e) => {
         e.preventDefault()
         setBusy(true)
-        const failed = await addBike({ bikeId, status, year: year ? Number(year) : undefined, nickname: nickname.trim() || undefined, mods: mods.trim() || undefined })
+        const failed = await addBike({ bikeId, status, year: year ? Number(year) : undefined, nickname: nickname.trim() || undefined, mods: mods.trim() || undefined }, photo?.jpeg)
         setBusy(false)
         if (failed) setErr(failed)
         else onClose()
@@ -524,6 +574,18 @@ function AddGarage({ onClose }: { onClose: () => void }) {
         <Field label="Relationship"><select className="input" value={status} onChange={(e) => setStatus(e.target.value as 'owned')}><option value="owned">I own it</option><option value="ridden">I've ridden it</option><option value="dream">Dream bike</option></select></Field>
         <div className="grid grid-cols-2 gap-3"><Field label="Year (optional)"><input className="input" type="number" min="1980" max="2030" value={year} onChange={(e) => setYear(e.target.value)} /></Field><Field label="Nickname"><input className="input" value={nickname} onChange={(e) => setNickname(e.target.value)} /></Field></div>
         <Field label="Modifications" hint="Separate with commas, e.g. Crash guard, Fog lamps"><input className="input" value={mods} maxLength={300} onChange={(e) => setMods(e.target.value)} /></Field>
+        <div>
+          <div className="mb-1.5 text-xs font-semibold text-mute">Photo of your bike (optional)</div>
+          {photo ? (
+            <div className="flex items-center gap-3">
+              <img src={photo.url} alt="Your bike photo" className="h-20 w-28 rounded-lg border border-line object-cover" />
+              <button type="button" className="btn btn-ghost" onClick={() => setPhoto(null)} disabled={busy}><Trash2 size={14} /> Remove</button>
+            </div>
+          ) : (
+            <div className="flex flex-wrap gap-2"><PhotoButtons max={1} disabled={busy} onPicked={(b) => void pickPhoto(b[0])} onError={setErr} cameraLabel="Take photo" galleryLabel="Choose photo" /></div>
+          )}
+          <p className="mt-1 text-xs text-mute">Location and camera details are removed before upload. Seen by the riders who can see your profile.</p>
+        </div>
         {err && <div role="alert" className="text-sm text-bad">{err}</div>}
         <div className="flex justify-end"><button className="btn btn-primary" disabled={busy}>{busy ? 'Adding…' : 'Add'}</button></div>
       </form>
@@ -659,7 +721,7 @@ function RiderShowcase({ s }: { s: Showcase }) {
               const b = bikeById(g.bikeId)
               return (
                 <div key={g.id} className="card flex items-center gap-3 p-3.5">
-                  <BikeArt hue={b?.hue ?? 20} bikeId={b?.id} className="h-14 w-20 shrink-0 rounded-lg" />
+                  <BikePhoto g={g} className="h-14 w-20 shrink-0 rounded-lg" fallback={<BikeArt hue={b?.hue ?? 20} bikeId={b?.id} className="h-14 w-20 shrink-0 rounded-lg" />} />
                   <div className="min-w-0">
                     <div className="truncate font-bold">{b ? `${b.brand} ${b.model}` : g.bikeId}{g.nickname && <span className="font-normal text-mute"> · “{g.nickname}”</span>}</div>
                     <div className="text-xs text-mute">{label[g.status]}{g.year ? ` · ${g.year}` : ''}</div>
