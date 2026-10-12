@@ -4,8 +4,7 @@ Images are from Wikimedia Commons under the licenses shown (CC BY-SA requires at
 
 - `hero-home.jpg` - Himalayan temple town with prayer flags. Supplied by the project owner; **source and license unverified** — confirm the right to use it (or replace it with a licensed/own photo) before public release. Used as supplied (736 × 414, not re-encoded); a larger original (≥2000 px wide) would look sharper on wide screens.
 
-- `sidebar-promo-dark.jpg` - Rider and motorcycle under the Milky Way. Supplied by the project owner; **source and license unverified** — confirm the right to use it before public release. Bottom-aligned square crop of 1079×1332, downscaled to 600×600 (Lanczos, JPEG q92). The "Good Rides, Better People" tagline is drawn by the app, not part of the photo.
-- `sidebar-promo.jpg` - "Good Rides, Better People" rider photo. Supplied by the project owner; **source and license unverified** — confirm the right to use it before public release. A Triumph logo is visible on the motorcycle. Downscaled from 1254×1254 to 600×600 (Lanczos, JPEG q92) for the left panel.
+- `sidebar-promo.jpg` - Rider on a winding hill road at sunset. Supplied by the project owner; **source and license unverified** — confirm the right to use it before public release. 4:5 crop of 540×810 (not upscaled), JPEG q92. The "Good Rides, Better People" tagline is drawn by the app, not part of the photo. Used in both light and dark mode.
 - `hero-sunset.jpg` - Upper Hunza (Gojal).jpg by Zindagi-zoq-e-Safar (CC BY-SA 4.0) - https://commons.wikimedia.org/wiki/File:Upper_Hunza_(Gojal).jpg
 - `login.jpg` - Upper Hunza (Gojal).jpg by Zindagi-zoq-e-Safar (CC BY-SA 4.0) - https://commons.wikimedia.org/wiki/File:Upper_Hunza_(Gojal).jpg
 - `hero-explore.jpg` - View of Western Ghats from Thenkasi road 03.jpg by Athulvis (CC BY-SA 4.0) - https://commons.wikimedia.org/wiki/File:View_of_Western_Ghats_from_Thenkasi_road_03.jpg
