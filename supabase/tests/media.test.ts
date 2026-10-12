@@ -94,25 +94,27 @@ describe('garage bike photos', () => {
   let a: Rider, b: Rider
   before(async () => { a = await rider('gimg_a'); b = await rider('gimg_b') })
 
-  it('stores the photo path on the bike and follows the owner’s profile visibility', async () => {
-    const p = path(a.id)
-    assert.equal((await upload(a, 'ride-photos', p)).error, null)
-    const r = await a.c.from('garage_bikes').insert({ bike_id: 'himalayan-450', status: 'owned', photo_path: p }).select('id, photo_path').single()
+  it('stores up to 6 ordered photos on a bike, visible per the owner’s profile visibility', async () => {
+    const ps = [path(a.id), path(a.id)]
+    for (const p of ps) assert.equal((await upload(a, 'ride-photos', p)).error, null)
+    const r = await a.c.from('garage_bikes').insert({ bike_id: 'himalayan-450', status: 'owned', photo_paths: ps }).select('id, photo_paths').single()
     assert.equal(r.error, null, r.error?.message)
-    assert.equal(r.data!.photo_path, p)
-    assert.equal(await canOpen(b, 'ride-photos', p), true, 'public profile')
+    assert.deepEqual(r.data!.photo_paths, ps, 'order kept (first is the cover)')
+    assert.equal(await canOpen(b, 'ride-photos', ps[1]), true, 'public profile')
     await a.c.from('profiles').update({ profile_visibility: 'private' }).eq('id', a.id)
-    assert.equal(await canOpen(b, 'ride-photos', p), false, 'private profile')
+    assert.equal(await canOpen(b, 'ride-photos', ps[1]), false, 'private profile')
     assert.equal((await b.c.from('garage_bikes').select('id').eq('user_id', a.id)).data?.length, 0)
     await a.c.from('profiles').update({ profile_visibility: 'public' }).eq('id', a.id)
   })
 
-  it("rejects another rider's file as a bike photo and photo changes on someone else's bike", async () => {
-    assert.notEqual((await a.c.from('garage_bikes').insert({ bike_id: 'duke-390', status: 'owned', photo_path: path(b.id) })).error, null)
+  it('rejects more than 6 photos, another rider’s files and changes to someone else’s bike', async () => {
+    const seven = [1, 2, 3, 4, 5, 6, 7].map(() => path(a.id))
+    assert.notEqual((await a.c.from('garage_bikes').insert({ bike_id: 'duke-390', status: 'owned', photo_paths: seven })).error, null)
+    assert.notEqual((await a.c.from('garage_bikes').insert({ bike_id: 'duke-390', status: 'owned', photo_paths: [path(b.id)] })).error, null)
     const mine = await a.c.from('garage_bikes').insert({ bike_id: 'duke-390', status: 'owned' }).select('id').single()
-    const upd = await b.c.from('garage_bikes').update({ photo_path: path(b.id) }).eq('id', mine.data!.id).select('id')
+    const upd = await b.c.from('garage_bikes').update({ photo_paths: [path(b.id)] }).eq('id', mine.data!.id).select('id')
     assert.equal(upd.data?.length ?? 0, 0)
-    const ok = await a.c.from('garage_bikes').update({ photo_path: path(a.id) }).eq('id', mine.data!.id).select('photo_path')
-    assert.equal(ok.data?.length, 1, ok.error?.message)
+    const ok = await a.c.from('garage_bikes').update({ photo_paths: seven.slice(0, 6) }).eq('id', mine.data!.id).select('photo_paths')
+    assert.equal(ok.data?.[0]?.photo_paths.length, 6, ok.error?.message)
   })
 })

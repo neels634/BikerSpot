@@ -5,11 +5,13 @@ import { routeById } from './data/destinations'
 import { achievements } from './data/bikes'
 
 export interface Highlight { kind: 'best' | 'worst' | 'dream'; title: string; description: string; location?: string; rideId?: string }
+export interface BikePhoto { path: string; src?: string }
 export interface GarageEntry {
   id: string; bikeId: string; status: 'owned' | 'ridden' | 'dream'; year?: number; nickname?: string; mods?: string
-  /** The rider's own photo of this bike: path in the private ride-photos bucket, and a signed link to show it
-   *  (refreshed on every sync; it expires, so the UI falls back to the model artwork if it fails to load). */
-  photoPath?: string; photoSrc?: string
+  /** The rider's own photos of this bike (up to 6, the first is the cover): paths in the private ride-photos bucket,
+   *  each with a signed link to show it (refreshed on every sync; links expire, so the UI falls back to the model
+   *  artwork when one fails to load). */
+  photos?: BikePhoto[]
 }
 export interface Notice { id: string; type: string; text: string; link: string; at: number; read: boolean }
 

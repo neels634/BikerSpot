@@ -2,8 +2,8 @@
 // (supabase/migrations/*_garage_photos.sql) decide who can see them, based on the owner's profile visibility.
 import { friendlyError, supabase } from '../backend/supabase'
 import type { GarageEntry, Highlight, ProfileData } from '../store'
-import { removePhotos, signPhotos as signLinks, uploadPhoto as uploadFile } from '../media/upload'
-import { GARAGE_SELECT, HIGHLIGHT_SELECT, PHOTO_BUCKET, PHOTO_SELECT, garageRow, highlightRow, photoPath, toGarage, toHighlight, type Photo } from './map'
+import { removePhotos, signPhotos as signLinks, uploadPhotos as uploadFiles } from '../media/upload'
+import { addBikePhotoPaths, bikePhotoPaths, makeCoverPath, removeBikePhotoPath, GARAGE_SELECT, HIGHLIGHT_SELECT, PHOTO_BUCKET, PHOTO_SELECT, garageRow, highlightRow, photoPath, toGarage, toHighlight, type Photo } from './map'
 
 type Err = { message?: string; code?: string } | null
 const fail = (e: Err, fallback: string): never => {
@@ -40,37 +40,54 @@ async function signPhotos(rows: { id: string; path: string; caption: string }[])
 
 /** Bike photos live in the same private bucket as ride photos, so they follow the owner's profile visibility. */
 async function signGarage(list: GarageEntry[]): Promise<GarageEntry[]> {
-  const urls = await signLinks(PHOTO_BUCKET, list.flatMap((g) => (g.photoPath ? [g.photoPath] : [])))
-  return list.map((g) => (g.photoPath ? { ...g, photoSrc: urls.get(g.photoPath) } : g))
+  const urls = await signLinks(PHOTO_BUCKET, list.flatMap(bikePhotoPaths))
+  return list.map((g) => (g.photos ? { ...g, photos: g.photos.map((p) => ({ path: p.path, src: urls.get(p.path) })) } : g))
 }
 
-/** Adds a bike. A prepared JPEG, if given, is uploaded first and removed again if saving the bike fails. */
-export async function addBike(g: Omit<GarageEntry, 'id'>, photo?: Blob): Promise<GarageEntry> {
-  const path = photo ? await uploadFile(PHOTO_BUCKET, photo) : null
-  const { data, error } = await supabase.from('garage_bikes').insert({ ...garageRow(g), photo_path: path }).select(GARAGE_SELECT).single()
+/** Adds a bike. Prepared JPEGs, if given, are uploaded first and removed again if saving the bike fails. */
+export async function addBike(g: Omit<GarageEntry, 'id'>, photos: Blob[] = []): Promise<GarageEntry> {
+  const paths = addBikePhotoPaths([], photos.length ? await uploadFiles(PHOTO_BUCKET, photos) : [])
+  const { data, error } = await supabase.from('garage_bikes').insert({ ...garageRow(g), photo_paths: paths }).select(GARAGE_SELECT).single()
   if (error || !data) {
-    if (path) await removePhotos(PHOTO_BUCKET, [path])
+    await removePhotos(PHOTO_BUCKET, paths)
     fail(error, 'Couldn’t add the bike.')
   }
   return (await signGarage([toGarage(data as Record<string, unknown>)]))[0]
 }
 
-/** Sets, replaces or (with null) removes a bike's photo. The old file is deleted only after the row is saved. */
-export async function setBikePhoto(bike: GarageEntry, photo: Blob | null): Promise<GarageEntry> {
-  const path = photo ? await uploadFile(PHOTO_BUCKET, photo) : null
-  const { data, error } = await supabase.from('garage_bikes').update({ photo_path: path }).eq('id', bike.id).select(GARAGE_SELECT)
-  if (error || !data?.length) {
-    if (path) await removePhotos(PHOTO_BUCKET, [path])
-    fail(error, 'Couldn’t save the photo.')
-  }
-  if (bike.photoPath) await removePhotos(PHOTO_BUCKET, [bike.photoPath])
+/** Saves a bike's whole photo list (the database keeps it in order; the first is the cover). */
+async function savePhotoList(bike: GarageEntry, paths: string[], fallback: string): Promise<GarageEntry> {
+  const { data, error } = await supabase.from('garage_bikes').update({ photo_paths: paths }).eq('id', bike.id).select(GARAGE_SELECT)
+  if (error || !data?.length) fail(error, fallback)
   return (await signGarage([toGarage(data![0] as Record<string, unknown>)]))[0]
 }
 
-export async function removeBike(bike: Pick<GarageEntry, 'id' | 'photoPath'>) {
+/** Uploads prepared JPEGs and adds them after the bike's existing photos. Uploaded files are removed if saving fails. */
+export async function addBikePhotos(bike: GarageEntry, photos: Blob[]): Promise<GarageEntry> {
+  addBikePhotoPaths(bikePhotoPaths(bike), photos.map((_, i) => String(i))) // fail fast on the limit, before uploading
+  const added = await uploadFiles(PHOTO_BUCKET, photos)
+  try {
+    return await savePhotoList(bike, addBikePhotoPaths(bikePhotoPaths(bike), added), 'Couldn’t save the photos.')
+  } catch (e) {
+    await removePhotos(PHOTO_BUCKET, added)
+    throw e
+  }
+}
+
+/** Removes one photo from the bike, then deletes its file. */
+export async function removeBikePhoto(bike: GarageEntry, path: string): Promise<GarageEntry> {
+  const saved = await savePhotoList(bike, removeBikePhotoPath(bikePhotoPaths(bike), path), 'Couldn’t delete the photo.')
+  await removePhotos(PHOTO_BUCKET, [path])
+  return saved
+}
+
+export const makeBikeCover = (bike: GarageEntry, path: string) =>
+  savePhotoList(bike, makeCoverPath(bikePhotoPaths(bike), path), 'Couldn’t change the cover photo.')
+
+export async function removeBike(bike: Pick<GarageEntry, 'id' | 'photos'>) {
   const { error } = await supabase.from('garage_bikes').delete().eq('id', bike.id)
   if (error) fail(error, 'Couldn’t remove the bike.')
-  if (bike.photoPath) await removePhotos(PHOTO_BUCKET, [bike.photoPath])
+  await removePhotos(PHOTO_BUCKET, (bike.photos ?? []).map((p) => p.path))
 }
 
 /** One highlight per kind: updates it if it exists, otherwise adds it. */

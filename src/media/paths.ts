@@ -12,6 +12,8 @@ export const PHOTO_MAX_BYTES = 1_500_000
 /** Biggest original file we try to read on the device before shrinking it. */
 export const PHOTO_MAX_INPUT_BYTES = 25 * 1024 * 1024
 export const POST_PHOTO_LIMIT = 4
+/** Photos per garage bike; mirrors the garage_bikes.photo_paths check. */
+export const BIKE_PHOTO_LIMIT = 6
 
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
 
