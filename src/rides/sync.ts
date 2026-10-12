@@ -3,6 +3,7 @@
 import { useStore } from '../store'
 import * as api from './api'
 import { isDeviceOnly } from './map'
+import { loadMyShowcase } from '../showcase/sync'
 
 export async function loadMyRides() {
   const { userId } = useStore.getState()
@@ -31,7 +32,8 @@ export function initRidesSync() {
   const check = (userId: string | null) => {
     if (userId === lastUser) return
     lastUser = userId
-    if (userId) void loadMyRides()
+    // Garage highlights can point at rides, so they sync once rides (and any device-only ones) are in the account.
+    if (userId) void loadMyRides().then(loadMyShowcase)
   }
   check(useStore.getState().userId)
   useStore.subscribe((s) => check(s.userId))

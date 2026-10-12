@@ -6,10 +6,12 @@ import './index.css'
 import { setupNative } from './native'
 import { initAuth } from './backend/auth'
 import { initRidesSync } from './rides/sync'
+import { startNotifications } from './notifications/store'
 
 setupNative()
 initAuth()
 initRidesSync()
+startNotifications()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

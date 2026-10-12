@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
-import { CalendarDays, Clock, FlaskConical, Heart, Loader2, MapPin, Mountain, RefreshCw, Route as RouteIcon, Users } from 'lucide-react'
+import { BadgeCheck, CalendarDays, Clock, FlaskConical, Heart, Loader2, MapPin, Mountain, RefreshCw, Route as RouteIcon, Users } from 'lucide-react'
 import { Hero } from '../components/ui'
 import { PAYMENT_NOTE } from './data.ts'
 import { daysUntil, nextDeparture, seatsLeft } from './service.ts'
@@ -89,6 +89,16 @@ export function BookPage({ title, sub, back, right, children }: { title: string;
   )
 }
 
+/** Shown only for organizers a BikerSpot admin has checked. */
+export function VerifiedBadge({ org, small }: { org?: Organizer; small?: boolean }) {
+  if (!org?.verifiedAt) return null
+  return (
+    <span className={`tag shrink-0 bg-good-soft text-good-ink ${small ? '!px-1.5 !py-0 !text-[10px]' : ''}`} title="BikerSpot has checked this organizer’s name and contact details">
+      <BadgeCheck size={small ? 11 : 12} /> Verified{small ? '' : ' organizer'}
+    </span>
+  )
+}
+
 export function RideCard({ ride, compact }: { ride: Ride; compact?: boolean }) {
   const nav = useNavigate()
   const wished = useBookingStore((s) => s.wishlist.includes(ride.id))
@@ -124,7 +134,7 @@ export function RideCard({ ride, compact }: { ride: Ride; compact?: boolean }) {
           <span className="flex items-center gap-1.5"><CalendarDays size={14} /> {next ? fmtShort(next.date) : 'No dates'}</span>
         </div>
         <div className="mt-2 flex items-center justify-between gap-2 text-xs text-mute">
-          <span className="truncate">by <strong className="text-ink">{org?.name ?? 'Organizer'}</strong></span>
+          <span className="flex min-w-0 items-center gap-1.5"><span className="truncate">by <strong className="text-ink">{org?.name ?? 'Organizer'}</strong></span><VerifiedBadge org={org} small /></span>
           <span className="shrink-0">No reviews yet</span>
         </div>
         <div className="mt-auto flex items-end justify-between gap-3 pt-4">

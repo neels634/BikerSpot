@@ -27,6 +27,7 @@ interface BookingState {
   viewed: (rideId: string) => void
   createOrganizer: (o: Pick<Organizer, 'name' | 'description' | 'yearsExperience' | 'base'>) => Promise<Result<Organizer>>
   updateOrganizer: (patch: Partial<Pick<Organizer, 'name' | 'description' | 'yearsExperience' | 'base' | 'contact'>>) => Promise<Result<Organizer>>
+  requestVerification: () => Promise<Result<string>>
   saveRide: (ride: Ride) => Promise<Result<Ride>>
   cancelRide: (rideId: string) => Promise<Result<number>>
   setSeats: (rideId: string, departureId: string, seats: number) => Promise<Result<true>>
@@ -111,6 +112,16 @@ export const useBookingStore = create<BookingState>()(
           const next = await api.updateOrganizer(org.id, patch)
           set((s) => ({ organizers: s.organizers.map((x) => (x.id === next.id ? next : x)) }))
           return ok(next)
+        } catch (e) {
+          return fail(e)
+        }
+      },
+
+      requestVerification: async () => {
+        try {
+          const at = await api.requestVerification()
+          set((s) => ({ organizers: s.organizers.map((o) => (o.ownerId === me() ? { ...o, verificationRequestedAt: at } : o)) }))
+          return ok(at)
         } catch (e) {
           return fail(e)
         }

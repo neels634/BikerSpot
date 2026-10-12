@@ -78,6 +78,11 @@ export async function createOrganizer(o: OrgFields): Promise<Organizer> {
   return toOrganizer(must(await supabase.from('organizers').insert(orgRow(o)).select(ORGANIZER_SELECT).single(), 'Couldn’t create the organizer profile.') as Record<string, unknown>)
 }
 
+/** Asks BikerSpot to check this organizer; an admin approves it in the Supabase dashboard. */
+export async function requestVerification(): Promise<string> {
+  return must(await supabase.rpc('request_organizer_verification'), 'Couldn’t send the request. Try again.') as string
+}
+
 export async function updateOrganizer(id: string, patch: Partial<OrgFields>): Promise<Organizer> {
   return toOrganizer(must(await supabase.from('organizers').update(orgRow(patch)).eq('id', id).select(ORGANIZER_SELECT).single(), 'Couldn’t save the profile.') as Record<string, unknown>)
 }

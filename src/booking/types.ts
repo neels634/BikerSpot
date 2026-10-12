@@ -12,6 +12,9 @@ export interface Organizer {
   base: string
   contact?: string
   ownerId: string // profile id of the BikerSpot account that owns it
+  /** Set by a BikerSpot admin after checking the organizer's details; cleared if the name or contact changes. */
+  verifiedAt: string | null
+  verificationRequestedAt: string | null
 }
 
 export interface Departure {

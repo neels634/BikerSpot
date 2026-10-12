@@ -2,7 +2,9 @@ import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useAuth } from './backend/auth'
 import { useApplyTheme } from './theme'
-import { NotificationsPage, ProtectedLayout } from './components/Layout'
+import { ProtectedLayout } from './components/Layout'
+import NotificationsPage from './notifications/NotificationsPage'
+import PostPage from './pages/Post'
 import { ForgotPassword, Login, Register, ResetPassword } from './pages/Auth'
 import HomePage from './pages/Home'
 import CommunityPage from './pages/Community'
@@ -70,6 +72,7 @@ export default function App() {
         <Route path="/u/:username" element={<RiderProfile />} />
         <Route path="/poster" element={<Suspense fallback={<div className="skeleton h-96" />}><PosterPage /></Suspense>} />
         <Route path="/notifications" element={<NotificationsPage />} />
+        <Route path="/post/:id" element={<PostPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/search" element={<SearchPage />} />
       </Route>

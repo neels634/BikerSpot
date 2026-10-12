@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { Bell, Bike, ChevronDown, Home, ImageIcon, Loader2, LogOut, PenSquare, Search, Settings, Sparkles, Ticket, User, Users } from 'lucide-react'
-import { Avatar, Modal, Toast, timeAgo } from './ui'
+import { Avatar, Modal, Toast } from './ui'
 import { SidebarPromo } from './Scene'
 import { useStore } from '../store'
 import { Composer } from './Composer'
 import { signOut, useAuth } from '../backend/auth'
+import { useUnreadCount } from '../notifications/store'
 import { useResolvedTheme } from '../theme'
 
 const nav = [
@@ -112,7 +113,7 @@ function TopBar({ dark }: { dark: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
   const navigate = useNavigate()
   const s = useStore()
-  const unread = s.notices.filter((n) => !n.read).length
+  const unread = useUnreadCount()
   useEffect(() => {
     const h = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setMenu(false) }
     document.addEventListener('mousedown', h)
@@ -139,7 +140,7 @@ function TopBar({ dark }: { dark: boolean }) {
       <div className="ml-auto flex items-center gap-1 lg:ml-auto">
         <Link to="/notifications" className={`relative rounded-full p-2 ${dark ? 'text-white/80 hover:bg-white/10' : 'text-ink/70 hover:bg-surface-2'}`} aria-label={`Notifications${unread ? `, ${unread} unread` : ''}`}>
           <Bell size={20} />
-          {unread > 0 && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[#e5533d] ring-2 ring-white/0" />}
+          {unread > 0 && <span aria-hidden className="absolute right-0.5 top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-bad px-1 text-[10px] font-bold leading-none text-white">{unread > 9 ? '9+' : unread}</span>}
         </Link>
         <div className="relative" ref={ref}>
           <button className={`flex items-center gap-2 rounded-full py-1 pl-1 pr-2.5 ${dark ? 'text-white hover:bg-white/10' : 'hover:bg-surface-2'}`} aria-expanded={menu} aria-haspopup="menu" onClick={() => setMenu(!menu)}>
@@ -181,30 +182,5 @@ function MobileNav({ onCompose, dark }: { onCompose: () => void; dark: boolean }
       <button onClick={onCompose} aria-label="Create post" className="-mt-5 grid h-12 w-12 place-items-center rounded-full bg-accent text-white shadow-lg shadow-accent/30"><PenSquare size={20} /></button>
       {items.slice(2).map(l)}
     </nav>
-  )
-}
-
-export function NotificationsPage() {
-  const s = useStore()
-  const navigate = useNavigate()
-  const icon: Record<string, string> = { like: '❤️', comment: '💬', invite: '✉️', achievement: '🏆', follow: '👤' }
-  return (
-    <div>
-      <div className="mb-5 flex items-end justify-between">
-        <h1 className="font-display text-3xl">Notifications</h1>
-        <button className="btn btn-ghost" onClick={s.markAllRead}>Mark all read</button>
-      </div>
-      <div className="card divide-y divide-line overflow-hidden">
-        {s.notices.length === 0 && <div className="p-8 text-center text-mute">You're all caught up.</div>}
-        {s.notices.map((n) => (
-          <button key={n.id} onClick={() => { s.markRead(n.id); navigate(n.link) }} className={`flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-surface-2 ${n.read ? 'opacity-70' : ''}`}>
-            <span className="text-xl" aria-hidden>{icon[n.type] ?? '🔔'}</span>
-            <span className="flex-1 text-sm">{n.text}</span>
-            <span className="text-xs text-mute">{timeAgo(n.at)}</span>
-            {!n.read && <span className="h-2 w-2 rounded-full bg-accent" aria-label="Unread" />}
-          </button>
-        ))}
-      </div>
-    </div>
   )
 }

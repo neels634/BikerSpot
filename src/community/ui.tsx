@@ -23,7 +23,7 @@ export function CommunityBadge({ c, size = 34 }: { c: Community; size?: number }
 
 const profileLink = (username: string, me: string | null) => (username === me ? '/profile' : `/u/${username}`)
 
-export function PostCard({ post: initial }: { post: Post }) {
+export function PostCard({ post: initial, defaultOpen = false }: { post: Post; defaultOpen?: boolean }) {
   const post = useCommunity((s) => s.posts[initial.id]) ?? initial
   const liked = useCommunity((s) => !!s.liked[post.id])
   const following = useCommunity((s) => !!s.following[post.author.id])
@@ -32,7 +32,7 @@ export function PostCard({ post: initial }: { post: Post }) {
   const ownsCommunity = useCommunity((s) => !!post.community && s.communities.some((x) => x.id === post.community!.id && !!myId && x.ownerId === myId))
   const c = useCommunity.getState()
   const say = useStore((s) => s.say)
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(defaultOpen)
   const [menu, setMenu] = useState(false)
   const [reported, setReported] = useState(false)
   const route = post.routeId ? routeById(post.routeId) : undefined
