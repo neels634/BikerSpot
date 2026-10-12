@@ -2,15 +2,8 @@
 export interface PhotoCredit { file: string; title: string; artist: string; license: string; page: string }
 export const PHOTO_CREDITS: PhotoCredit[] = [
   {
-    "file": "sidebar-promo-dark.jpg",
-    "title": "Rider and motorcycle under the Milky Way",
-    "artist": "Unknown (supplied by project owner)",
-    "license": "Unverified - confirm before public release",
-    "page": ""
-  },
-  {
     "file": "sidebar-promo.jpg",
-    "title": "Good Rides, Better People (rider in the mountains)",
+    "title": "Rider on a winding hill road at sunset",
     "artist": "Unknown (supplied by project owner)",
     "license": "Unverified - confirm before public release",
     "page": ""

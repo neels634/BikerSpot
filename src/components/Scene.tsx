@@ -12,7 +12,7 @@ const PHOTO_CLASS: Partial<Record<string, string>> = {
   'hero-bikes': 'object-[center_72%]',
   login: 'object-[18%_center]',
 }
-export type Slot = 'hero-home' | 'hero-sunset' | 'hero-explore' | 'hero-bikes' | 'sidebar-art' | 'sidebar-art-dark' | 'sidebar-promo' | 'sidebar-promo-dark' | 'login'
+export type Slot = 'hero-home' | 'hero-sunset' | 'hero-explore' | 'hero-bikes' | 'sidebar-art' | 'sidebar-art-dark' | 'sidebar-promo' | 'login'
 
 type Tone = 'sunset' | 'dusk' | 'forest'
 const PALETTE: Record<Tone, { sky: [string, string, string]; sun: string; far: string; mid: string; lake: string; near: string; ground: string }> = {
@@ -110,35 +110,30 @@ export function Scene({ slot, tone = 'sunset', rider = true, riderSide = 'right'
 }
 
 /**
- * Left-panel picture shown under "Create post".
- * Light chrome: the supplied promo photo (its own "Good Rides, Better People" lettering is part of the image).
- * Dark chrome: the night-sky rider photo with the same tagline drawn as live text in the app's script font and accent
- * colours, so it stays sharp at any size and follows the theme tokens. Falls back to SidebarArt if a file is missing.
+ * Left-panel picture shown under "Create post": a sunset ride photo with the "Good Rides, Better People" tagline drawn
+ * as live text in the app's script font. The same picture is used in light and dark mode (it sits on its own photo,
+ * so its colours don't follow the theme tokens). A soft dark band behind the text keeps it readable over the bright
+ * sky glow. Falls back to the illustrated SidebarArt if the file is missing.
  */
 export function SidebarPromo({ dark }: { dark?: boolean }) {
-  const photo = slotPhoto(dark ? 'sidebar-promo-dark' : 'sidebar-promo')
+  const photo = slotPhoto('sidebar-promo')
   if (!photo) return <SidebarArt dark={dark} />
-  if (!dark) {
-    return (
+  return (
+    <figure className="relative isolate aspect-[4/5] w-full overflow-hidden rounded-xl shadow-sm">
       <img
         src={photo}
-        alt="Good Rides, Better People — a rider with a motorcycle looking at snowy mountains"
-        width={600}
-        height={600}
+        alt="A motorcyclist riding a winding hill road towards the sunset"
+        width={540}
+        height={675}
         loading="lazy"
         decoding="async"
-        className="block aspect-square w-full rounded-xl object-cover shadow-sm"
+        className="absolute inset-0 -z-10 h-full w-full object-cover"
       />
-    )
-  }
-  return (
-    <figure className="relative isolate aspect-square w-full overflow-hidden rounded-xl shadow-sm">
-      <img src={photo} alt="" width={600} height={600} loading="lazy" decoding="async" className="absolute inset-0 -z-10 h-full w-full object-cover" />
-      <div className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-1/2 bg-gradient-to-b from-black/45 to-transparent" />
-      <figcaption className="font-script px-3 pt-4 text-center leading-[1.02] [text-shadow:0_2px_10px_rgb(0_0_0/0.65)]">
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-[22%] -z-10 h-[38%] bg-gradient-to-b from-transparent via-black/45 to-transparent" />
+      <figcaption className="font-script absolute inset-x-0 top-[29%] px-3 text-center leading-[1.02] [text-shadow:0_1px_2px_rgb(0_0_0/0.7),0_3px_12px_rgb(0_0_0/0.55)]">
         <span className="block -rotate-3 text-[25px] text-white">Good Rides,</span>
-        <span className="block -rotate-3 text-[27px] text-accent-2">Better People</span>
-        <span className="mx-auto mt-1 block h-[3px] w-24 -rotate-3 rounded-full bg-accent" aria-hidden />
+        <span className="block -rotate-3 text-[27px] text-[#ffd79e]">Better People</span>
+        <span aria-hidden className="mx-auto mt-1 block h-[3px] w-24 -rotate-3 rounded-full bg-accent-2 shadow-[0_1px_3px_rgb(0_0_0/0.5)]" />
       </figcaption>
     </figure>
   )
