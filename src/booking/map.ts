@@ -3,7 +3,7 @@ import type { Booking, Departure, Organizer, Ride } from './types.ts'
 
 type Row = Record<string, unknown>
 
-export const ORGANIZER_SELECT = 'id, owner_id, name, description, years_experience, base, contact'
+export const ORGANIZER_SELECT = 'id, owner_id, name, description, years_experience, base, contact, verified_at, verification_requested_at'
 export const TOUR_SELECT =
   'id, organizer_id, owner_id, title, destination, start_from, stops, categories, km, days, difficulty, base_price, solo_friendly, group_bookings, max_per_booking, min_experience, description, experience_note, bike_types, roads, season, inclusions, exclusions, gear, safety, itinerary, addons, policy, images, status, departures:tour_departures(id, starts_on, seats_total, seats_booked)'
 export const BOOKING_SELECT = 'id, ref, user_id, tour_id, departure_id, riders, addons, quote, status, payment, idempotency_key, created_at, cancelled_at, cancel_reason, refund'
@@ -12,6 +12,7 @@ export function toOrganizer(r: Row): Organizer {
   return {
     id: String(r.id), ownerId: String(r.owner_id), name: String(r.name), description: String(r.description ?? ''),
     yearsExperience: Number(r.years_experience ?? 0), base: String(r.base ?? ''), contact: (r.contact as string) || undefined,
+    verifiedAt: (r.verified_at as string) ?? null, verificationRequestedAt: (r.verification_requested_at as string) ?? null,
   }
 }
 

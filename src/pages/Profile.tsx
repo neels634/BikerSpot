@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { Bike as BikeIcon, Camera, Castle, Compass, Eye, Flag, Flame, Gauge, ImageIcon, Link2, Lock, MapPin, Mountain, Pencil, Plus, Route as RouteIcon, Trash2, Users, Waves, Wrench, Zap } from 'lucide-react'
+import { Bike as BikeIcon, Camera, Loader2, Castle, Compass, Eye, Flag, Flame, Gauge, ImageIcon, Link2, Lock, MapPin, Mountain, Pencil, Plus, Route as RouteIcon, Trash2, Users, Waves, Wrench, Zap } from 'lucide-react'
 import { BikeCard, RouteCard } from '../components/cards'
 import { BikeArt, Scene } from '../components/Scene'
 import { Avatar, Empty, Field, Hero, Modal, Stat, Tabs, VerificationTag, fmtDate, fmtHours } from '../components/ui'
@@ -11,6 +11,8 @@ import type { Achievement, Ride } from '../data/types'
 import { destPhoto } from '../data/photos'
 import { deriveBadges, deriveStats, useStore, type Highlight } from '../store'
 import { saveProfile } from '../backend/auth'
+import { addBike, addPhoto, removeBike, removeHighlight, removePhoto, saveHighlight, setVisibility } from '../showcase/actions'
+import { fetchShowcase, type Showcase } from '../showcase/api'
 import { ridingSinceLabel } from '../profile/fields'
 import { ProfileForm, useMyDetails } from '../profile/ProfileForm'
 import * as api from '../community/api'
@@ -250,11 +252,11 @@ function Overview({ go, onLog, onEdit, publicView }: { go: (t: TabId) => void; o
         </Panel>
         <Panel title="Recent Photos" right={<LinkBtn onClick={() => go('photos')}>View All →</LinkBtn>}>
           {s.profile.photos.length === 0 ? (
-            <div className="grid grid-cols-4 gap-2">{[24, 200, 340, 120].map((h, i) => <Hero key={i} hue={h} className="aspect-square rounded-lg" />)}</div>
+            <p className="text-sm text-mute">{publicView ? 'No photos shared yet.' : 'No photos yet.'}</p>
           ) : (
             <div className="grid grid-cols-4 gap-2">{s.profile.photos.slice(0, 4).map((p) => <img key={p.id} src={p.src} alt="Ride" className="aspect-square rounded-lg object-cover" />)}</div>
           )}
-          {s.profile.photos.length === 0 && !publicView && <p className="mt-2 text-[11px] text-mute">Sample tiles — add your own photos in the Photos tab.</p>}
+          {s.profile.photos.length === 0 && !publicView && <button className="btn btn-ghost mt-3" onClick={() => go('photos')}><Camera size={14} /> Add photos</button>}
         </Panel>
       </div>
       {editHl && <HighlightModal kind={editHl} onClose={() => setEditHl(null)} />}
@@ -281,8 +283,8 @@ function SettingsTab({ onEdit }: { onEdit: () => void }) {
       <div className="card flex items-center justify-between p-4"><div><div className="font-bold">Profile details</div><div className="text-xs text-mute">Photo, name, bio, location, riding details and About me</div></div><button className="btn btn-ghost" onClick={onEdit}><Pencil size={14} /> Edit</button></div>
       <div className="card p-4">
         <div className="font-bold">Profile visibility</div>
-        <div className="mb-3 text-xs text-mute">Private hides rides, badges, photos and garage from everyone else.</div>
-        <select className="input" aria-label="Profile visibility" value={s.profile.visibility} onChange={(e) => s.updateProfile({ visibility: e.target.value as 'public' })}><option value="public">Public</option><option value="followers">Followers only</option><option value="private">Private</option></select>
+        <div className="mb-3 text-xs text-mute">Who can see your garage, ride highlights and photos. Each ride has its own visibility when you log it.</div>
+        <select className="input" aria-label="Profile visibility" value={s.profile.visibility} onChange={(e) => void setVisibility(e.target.value as 'public').then((err) => err && s.say(err))}><option value="public">Public</option><option value="followers">Followers only</option><option value="private">Private</option></select>
       </div>
     </div>
   )
@@ -400,16 +402,27 @@ function HighlightModal({ kind, onClose }: { kind: Highlight['kind']; onClose: (
   const [description, setDescription] = useState(cur?.description ?? '')
   const [location, setLocation] = useState(cur?.location ?? '')
   const [rideId, setRideId] = useState(cur?.rideId ?? '')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const act = async (fn: () => Promise<string | null>) => {
+    setBusy(true)
+    setErr('')
+    const failed = await fn()
+    setBusy(false)
+    if (failed) setErr(failed)
+    else onClose()
+  }
   return (
     <Modal title={`${hlMeta[kind].label}`} onClose={onClose}>
-      <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (!title.trim()) return; s.updateProfile({ highlights: [...s.profile.highlights.filter((h) => h.kind !== kind), { kind, title: title.trim(), description: description.trim(), location: location.trim() || undefined, rideId: rideId || undefined }] }); onClose() }}>
-        <Field label="Title"><input className="input" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={60} /></Field>
+      <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (!title.trim()) return setErr('Give it a title.'); void act(() => saveHighlight({ kind, title, description, location: location || undefined, rideId: rideId || undefined })) }}>
+        <Field label="Title"><input className="input" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} /></Field>
         <Field label="Description"><textarea className="input" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={300} /></Field>
-        <Field label="Location"><input className="input" value={location} onChange={(e) => setLocation(e.target.value)} /></Field>
+        <Field label="Location"><input className="input" value={location} onChange={(e) => setLocation(e.target.value)} maxLength={60} /></Field>
         {kind !== 'dream' && <Field label="Linked ride"><select className="input" value={rideId} onChange={(e) => setRideId(e.target.value)}><option value="">None</option>{s.rides.map((r) => <option key={r.id} value={r.id}>{r.title}</option>)}</select></Field>}
+        {err && <div role="alert" className="text-sm text-bad">{err}</div>}
         <div className="flex justify-between">
-          {cur ? <button type="button" className="btn btn-danger" onClick={() => { s.updateProfile({ highlights: s.profile.highlights.filter((h) => h.kind !== kind) }); onClose() }}>Remove</button> : <span />}
-          <button className="btn btn-primary">Save</button>
+          {cur ? <button type="button" className="btn btn-danger" disabled={busy} onClick={() => void act(() => removeHighlight(kind))}>Remove</button> : <span />}
+          <button className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
         </div>
       </form>
     </Modal>
@@ -417,47 +430,43 @@ function HighlightModal({ kind, onClose }: { kind: Highlight['kind']; onClose: (
 }
 
 function Photos({ publicView }: { publicView: boolean }) {
-  const s = useStore()
+  const photos = useStore((s) => s.profile.photos)
   const ref = useRef<HTMLInputElement>(null)
   const [err, setErr] = useState('')
-  const onFile = (f: File | undefined) => {
+  const [busy, setBusy] = useState(false)
+  const onFile = async (f: File | undefined) => {
     if (!f) return
-    if (!/^image\/(jpeg|png|webp)$/.test(f.type)) return setErr('Only JPEG, PNG or WebP images are allowed.')
-    if (f.size > 8 * 1024 * 1024) return setErr('Image is larger than 8 MB.')
+    setBusy(true)
     setErr('')
-    const img = new Image()
-    img.onload = () => {
-      const scale = Math.min(1, 640 / Math.max(img.width, img.height))
-      const c = document.createElement('canvas')
-      c.width = img.width * scale
-      c.height = img.height * scale
-      c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height)
-      s.updateProfile({ photos: [{ id: Math.random().toString(36).slice(2), src: c.toDataURL('image/jpeg', 0.8) }, ...s.profile.photos] })
-      URL.revokeObjectURL(img.src)
-    }
-    img.src = URL.createObjectURL(f)
+    const failed = await addPhoto(f)
+    setBusy(false)
+    if (failed) setErr(failed)
   }
-  const photos = s.profile.photos
   return (
     <div>
       {!publicView && (
-        <div className="mb-4 flex items-center justify-between">
-          <p className="text-xs text-mute">Photos are resized and stripped of metadata when uploaded.</p>
-          <button className="btn btn-primary" onClick={() => ref.current?.click()}><Camera size={15} /> Add photo</button>
-          <input ref={ref} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = '' }} />
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs text-mute">Photos are resized and their location data removed before upload. Who sees them follows your profile visibility.</p>
+          <button className="btn btn-primary" disabled={busy} onClick={() => ref.current?.click()}>{busy ? <><Loader2 size={15} className="animate-spin" /> Uploading…</> : <><Camera size={15} /> Add photo</>}</button>
+          <input ref={ref} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" aria-label="Add a ride photo" onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = '' }} />
         </div>
       )}
       {err && <div role="alert" className="mb-3 text-sm text-bad">{err}</div>}
-      {photos.length === 0 ? <Empty title="No photos yet" hint="Add ride photos to build your gallery." /> : (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {photos.map((p) => (
-            <div key={p.id} className="group relative aspect-square overflow-hidden rounded-xl border border-line">
-              <img src={p.src} alt="Ride photo" className="h-full w-full object-cover" />
-              {!publicView && <button className="absolute right-2 top-2 hidden rounded-full bg-black/60 p-1.5 text-white group-hover:block" aria-label="Delete photo" onClick={() => s.updateProfile({ photos: photos.filter((x) => x.id !== p.id) })}><Trash2 size={14} /></button>}
-            </div>
-          ))}
+      <PhotoGrid photos={photos} onDelete={publicView ? undefined : (id) => { if (confirm('Delete this photo?')) void removePhoto(id).then((e) => e && setErr(e)) }} />
+    </div>
+  )
+}
+
+function PhotoGrid({ photos, onDelete }: { photos: { id: string; src: string; caption?: string }[]; onDelete?: (id: string) => void }) {
+  if (photos.length === 0) return <Empty title="No photos yet" hint={onDelete ? 'Add ride photos to build your gallery.' : 'No photos shared yet.'} />
+  return (
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      {photos.map((p) => (
+        <div key={p.id} className="group relative aspect-square overflow-hidden rounded-xl border border-line bg-surface-2">
+          <img src={p.src} alt={p.caption || 'Ride photo'} loading="lazy" className="h-full w-full object-cover" />
+          {onDelete && <button className="absolute right-2 top-2 rounded-full bg-black/60 p-1.5 text-white opacity-80 hover:opacity-100 sm:opacity-0 sm:group-hover:opacity-100" aria-label="Delete photo" onClick={() => onDelete(p.id)}><Trash2 size={14} /></button>}
         </div>
-      )}
+      ))}
     </div>
   )
 }
@@ -481,7 +490,7 @@ function Garage({ publicView }: { publicView: boolean }) {
                   <div className="flex items-center justify-between"><span className={`tag ${g.status === 'owned' ? 'bg-accent/20 text-accent' : 'bg-surface-2 text-mute'}`}>{label[g.status]}</span>{g.year && <span className="text-xs text-mute">{g.year}</span>}</div>
                   {g.nickname && <div className="mt-2 font-display text-xl font-bold">“{g.nickname}”</div>}
                   {g.mods && <div className="mt-1 flex items-start gap-1.5 text-xs text-mute"><Wrench size={12} className="mt-0.5 shrink-0" /> {g.mods}</div>}
-                  {!publicView && <button className="mt-3 text-xs text-mute hover:text-bad" onClick={() => s.removeGarage(g.id)}>Remove</button>}
+                  {!publicView && <button className="mt-3 text-xs text-mute hover:text-bad" onClick={() => void removeBike(g.id).then((e) => e && s.say(e))}>Remove</button>}
                 </div>
               </article>
             )
@@ -494,20 +503,29 @@ function Garage({ publicView }: { publicView: boolean }) {
 }
 
 function AddGarage({ onClose }: { onClose: () => void }) {
-  const s = useStore()
   const [bikeId, setBikeId] = useState(bikes[0].id)
   const [status, setStatus] = useState<'owned' | 'ridden' | 'dream'>('owned')
   const [year, setYear] = useState('')
   const [nickname, setNickname] = useState('')
   const [mods, setMods] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
   return (
     <Modal title="Add to garage" onClose={onClose}>
-      <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); s.addGarage({ bikeId, status, year: year ? Number(year) : undefined, nickname: nickname.trim() || undefined, mods: mods.trim() || undefined }); onClose() }}>
+      <form className="space-y-4" onSubmit={async (e) => {
+        e.preventDefault()
+        setBusy(true)
+        const failed = await addBike({ bikeId, status, year: year ? Number(year) : undefined, nickname: nickname.trim() || undefined, mods: mods.trim() || undefined })
+        setBusy(false)
+        if (failed) setErr(failed)
+        else onClose()
+      }}>
         <Field label="Motorcycle"><select className="input" value={bikeId} onChange={(e) => setBikeId(e.target.value)}>{bikes.map((b) => <option key={b.id} value={b.id}>{b.brand} {b.model}</option>)}</select></Field>
         <Field label="Relationship"><select className="input" value={status} onChange={(e) => setStatus(e.target.value as 'owned')}><option value="owned">I own it</option><option value="ridden">I've ridden it</option><option value="dream">Dream bike</option></select></Field>
         <div className="grid grid-cols-2 gap-3"><Field label="Year (optional)"><input className="input" type="number" min="1980" max="2030" value={year} onChange={(e) => setYear(e.target.value)} /></Field><Field label="Nickname"><input className="input" value={nickname} onChange={(e) => setNickname(e.target.value)} /></Field></div>
-        <Field label="Modifications"><input className="input" value={mods} onChange={(e) => setMods(e.target.value)} /></Field>
-        <div className="flex justify-end"><button className="btn btn-primary">Add</button></div>
+        <Field label="Modifications" hint="Separate with commas, e.g. Crash guard, Fog lamps"><input className="input" value={mods} maxLength={300} onChange={(e) => setMods(e.target.value)} /></Field>
+        {err && <div role="alert" className="text-sm text-bad">{err}</div>}
+        <div className="flex justify-end"><button className="btn btn-primary" disabled={busy}>{busy ? 'Adding…' : 'Add'}</button></div>
       </form>
     </Modal>
   )
@@ -526,13 +544,16 @@ function EditProfile({ onClose }: { onClose: () => void }) {
           // Everything in the form is public and lives in the backend; visibility of rides/garage/photos stays on this device.
           const failed = await saveProfile(p)
           if (failed) return failed
-          s.updateProfile({ visibility })
+          if (visibility !== s.profile.visibility) {
+            const err = await setVisibility(visibility)
+            if (err) return err
+          }
           onClose()
           return null
         }}
         secondary={<button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>}
       >
-        <Field label="Profile visibility" hint="Private hides rides, badges, photos and garage from everyone else. Individual rides also have their own visibility.">
+        <Field label="Profile visibility" hint="Who can see your garage, ride highlights and photos. Each ride has its own visibility when you log it.">
           <select className="input" value={visibility} onChange={(e) => setVis(e.target.value as 'public')}><option value="public">Public</option><option value="followers">Followers only</option><option value="private">Private</option></select>
         </Field>
       </ProfileForm>
@@ -570,12 +591,15 @@ export function RiderProfile() {
   const stats = useRiderStats(rider?.id ?? null, following)
   const feed = useFeed({ authorId: rider?.id }, !!rider)
   const [rides, setRides] = useState<Ride[] | null>(null)
+  const [showcase, setShowcase] = useState<Showcase | null>(null)
   useEffect(() => {
     if (!rider) return
     let live = true
     setRides(null)
     // Only rides this rider shared with us come back: public ones, plus followers-only ones if we follow them.
     fetchRides(rider.id).then((r) => live && setRides(r), () => live && setRides([]))
+    // Garage, highlights and photos follow the rider's profile visibility; hidden ones simply come back empty.
+    fetchShowcase(rider.id).then((x) => live && setShowcase(x), () => live && setShowcase({ garage: [], highlights: [], photos: [] }))
     return () => { live = false }
   }, [rider, following])
 
@@ -615,8 +639,62 @@ export function RiderProfile() {
         </section>
       )}
       <RiderRides rides={rides} name={rider.displayName} />
+      {showcase && <RiderShowcase s={showcase} />}
       <h2 className="mb-3 font-display text-2xl font-bold text-white">Posts</h2>
       <FeedList feed={feed} empty={<EmptyFeed title="No posts yet" hint={`${rider.displayName} hasn’t posted anything you can see.`} />} />
+    </div>
+  )
+}
+
+function RiderShowcase({ s }: { s: Showcase }) {
+  if (!s.garage.length && !s.highlights.length && !s.photos.length) return null
+  const label = { owned: 'Owns', ridden: 'Has ridden', dream: 'Dream bike' } as const
+  return (
+    <div className="mb-6 space-y-5">
+      {s.garage.length > 0 && (
+        <section>
+          <h2 className="mb-3 font-display text-2xl font-bold text-white">Garage</h2>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {s.garage.map((g) => {
+              const b = bikeById(g.bikeId)
+              return (
+                <div key={g.id} className="card flex items-center gap-3 p-3.5">
+                  <BikeArt hue={b?.hue ?? 20} bikeId={b?.id} className="h-14 w-20 shrink-0 rounded-lg" />
+                  <div className="min-w-0">
+                    <div className="truncate font-bold">{b ? `${b.brand} ${b.model}` : g.bikeId}{g.nickname && <span className="font-normal text-mute"> · “{g.nickname}”</span>}</div>
+                    <div className="text-xs text-mute">{label[g.status]}{g.year ? ` · ${g.year}` : ''}</div>
+                    {g.mods && <div className="mt-0.5 truncate text-xs text-mute"><Wrench size={11} className="mr-1 inline" />{g.mods}</div>}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </section>
+      )}
+      {s.highlights.length > 0 && (
+        <section>
+          <h2 className="mb-3 font-display text-2xl font-bold text-white">Ride highlights</h2>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {(['best', 'worst', 'dream'] as const).map((k) => {
+              const h = s.highlights.find((x) => x.kind === k)
+              return h && (
+                <div key={k} className="card p-3.5">
+                  <div className={`text-[10px] font-bold uppercase tracking-wider ${hlMeta[k].tone}`}>{hlMeta[k].label}</div>
+                  <div className="mt-0.5 font-bold">{h.title}</div>
+                  {h.location && <div className="text-xs text-mute">{h.location}</div>}
+                  {h.description && <p className="mt-1 text-sm text-mute">{h.description}</p>}
+                </div>
+              )
+            })}
+          </div>
+        </section>
+      )}
+      {s.photos.length > 0 && (
+        <section>
+          <h2 className="mb-3 font-display text-2xl font-bold text-white">Photos</h2>
+          <PhotoGrid photos={s.photos} />
+        </section>
+      )}
     </div>
   )
 }

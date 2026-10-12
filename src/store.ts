@@ -19,9 +19,11 @@ export interface ProfileData {
   ridingStyle?: string
   interests?: string[]
   bike?: string
+  /** Who can see the garage, highlights and photos. Stored in the backend (profiles.profile_visibility). */
   visibility: 'public' | 'followers' | 'private'
   highlights: Highlight[]
-  photos: { id: string; src: string; caption?: string }[]
+  /** `path` is the file in Storage; `src` a signed link to it (or a data URL for photos not uploaded yet). */
+  photos: { id: string; src: string; caption?: string; path?: string }[]
 }
 
 /** The signed-in rider as stored in the backend's profiles table. */
@@ -30,8 +32,9 @@ export interface SignedInRider {
   about: string; avatarUrl: string | null; ridingSince: number | null; ridingStyle: string; interests: string[]; bike: string; onboarded: boolean
 }
 
-// Accounts, posts, communities and follows live in the Supabase backend (src/backend, src/community).
-// This store keeps the signed-in rider's identity plus the personal data that is still device-only.
+// Accounts, posts, communities, follows, rides, garage, highlights and photos live in the Supabase backend.
+// This store keeps the signed-in rider's identity, a cache of their own data, and device-only data (saved items,
+// compare list, achievement notices).
 interface State {
   /** Username of the signed-in rider, or null. Set from the backend session by src/backend/auth.ts. */
   session: string | null
@@ -48,6 +51,8 @@ interface State {
   compare: string[]
   rides: Ride[]
   garage: GarageEntry[]
+  /** True once this device's garage/highlights/photos and visibility were reconciled with the backend (src/showcase/sync.ts). */
+  showcaseSynced: boolean
   notices: Notice[]
   toast: string | null
 
@@ -63,8 +68,8 @@ interface State {
   addRide: (ride: Ride) => void
   removeRide: (id: string) => void
   updateProfile: (p: Partial<ProfileData>) => void
-  addGarage: (g: Omit<GarageEntry, 'id'>) => void
-  removeGarage: (id: string) => void
+  /** Replaces cached garage/highlights/photos/visibility with what the backend returned (src/showcase). */
+  setShowcase: (p: Partial<Pick<ProfileData, 'highlights' | 'photos' | 'visibility'>> & { garage?: GarageEntry[]; showcaseSynced?: boolean }) => void
   markAllRead: () => void
   markRead: (id: string) => void
   say: (msg: string) => void
@@ -78,6 +83,7 @@ const personal = () => ({
   compare: [] as string[],
   rides: [] as Ride[],
   garage: [] as GarageEntry[],
+  showcaseSynced: false,
   notices: [] as Notice[],
 })
 
@@ -151,8 +157,12 @@ export const useStore = create<State>()(
       removeRide: (id) => set((s) => ({ rides: s.rides.filter((r) => r.id !== id), toast: 'Ride deleted — statistics updated' })),
 
       updateProfile: (p) => set((s) => ({ profile: { ...s.profile, ...p }, toast: 'Profile saved' })),
-      addGarage: (g) => set((s) => ({ garage: [...s.garage, { ...g, id: uid() }], toast: 'Added to garage' })),
-      removeGarage: (id) => set((s) => ({ garage: s.garage.filter((g) => g.id !== id) })),
+      setShowcase: ({ garage, showcaseSynced, ...profile }) =>
+        set((s) => ({
+          profile: { ...s.profile, ...profile },
+          ...(garage && { garage }),
+          ...(showcaseSynced !== undefined && { showcaseSynced }),
+        })),
 
       markAllRead: () => set((s) => ({ notices: s.notices.map((n) => ({ ...n, read: true })) })),
       markRead: (id) => set((s) => ({ notices: s.notices.map((n) => (n.id === id ? { ...n, read: true } : n)) })),

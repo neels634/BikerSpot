@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Pencil, Plus, ShieldAlert, Trash2 } from 'lucide-react'
+import { BadgeCheck, Pencil, Plus, ShieldAlert, Trash2 } from 'lucide-react'
 import { Hero, Modal, Tabs } from '../../components/ui'
 import { useStore } from '../../store'
 import { daysUntil, seatsLeft } from '../service.ts'
@@ -16,7 +16,7 @@ export default function OrganizerPage() {
       right={org && <Link to="/book-rides/organizer/new" className="btn btn-primary !py-2"><Plus size={15} /> Create a ride</Link>}>
       <div className="mb-5 flex items-start gap-2 rounded-xl border border-warn-line bg-warn-soft p-3 text-xs text-warn-ink">
         <ShieldAlert size={15} className="mt-0.5 shrink-0" />
-        <span><strong>No organizer verification yet.</strong> Any signed-in rider can open an organizer profile and publish rides. Ownership is enforced (you can only manage your own rides and see bookings on them), but organizers aren’t reviewed. Payments are a mock checkout until a payment gateway is connected.</span>
+        <span>Any signed-in rider can open an organizer profile and publish rides. Organizers that BikerSpot has checked show a <strong>Verified organizer</strong> badge; rides themselves aren’t reviewed. Payments are a mock checkout until a payment gateway is connected.</span>
       </div>
       <Loading>{org ? <Dashboard /> : <Setup />}</Loading>
     </BookPage>
@@ -75,6 +75,7 @@ function Dashboard() {
           <div key={k} className="card p-3.5"><div className="text-[10px] font-bold uppercase tracking-wider text-mute">{k}</div><div className="mt-1 text-2xl font-extrabold leading-none">{v}</div></div>
         ))}
       </div>
+      <VerificationCard />
       <Tabs<Tab> value={tab} onChange={setTab} tabs={[{ id: 'rides', label: `My rides (${rides.length})` }, { id: 'bookings', label: `Bookings (${mine.length})` }, { id: 'profile', label: 'Profile' }]} />
       {msg && <div role="status" className={`mb-3 rounded-lg px-3 py-2 text-sm ${msg.ok ? 'bg-good-soft text-good-ink' : 'bg-bad-soft text-bad'}`}>{msg.text}</div>}
 
@@ -162,7 +163,42 @@ function SeatEditor({ value, disabled, onSave }: { value: number; disabled: bool
   )
 }
 
-function ProfileEditor({ org, onSave }: { org: { name: string; description: string; yearsExperience: number; base: string; contact?: string }; onSave: (p: { name: string; description: string; yearsExperience: number; base: string; contact: string }) => void }) {
+function VerificationCard() {
+  const org = useMyOrganizer()!
+  const request = useBookingStore((s) => s.requestVerification)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  if (org.verifiedAt) {
+    return (
+      <div className="card mb-5 flex flex-wrap items-center gap-3 p-4">
+        <BadgeCheck size={22} className="text-good" />
+        <div className="min-w-0 flex-1"><div className="font-bold">Verified organizer</div><div className="text-xs text-mute">Verified on {fmtDay(org.verifiedAt.slice(0, 10))}. Changing your organizer name or contact removes the badge until it’s checked again.</div></div>
+      </div>
+    )
+  }
+  return (
+    <div className="card mb-5 flex flex-wrap items-center gap-3 p-4">
+      <ShieldAlert size={22} className="text-warn-strong" />
+      <div className="min-w-0 flex-1">
+        <div className="font-bold">Not verified yet</div>
+        <div className="text-xs text-mute">
+          {org.verificationRequestedAt
+            ? `Requested on ${fmtDay(org.verificationRequestedAt.slice(0, 10))}. BikerSpot will check your organizer name and contact details; you’ll get a notification when you’re verified.`
+            : 'Riders see a Verified badge on organizers BikerSpot has checked. Add a public contact in Profile, then ask for a check.'}
+        </div>
+        {err && <div role="alert" className="mt-1 text-xs text-bad">{err}</div>}
+      </div>
+      {!org.verificationRequestedAt && (
+        <button className="btn btn-primary !py-2" disabled={busy || !org.contact} title={org.contact ? undefined : 'Add a public contact first'}
+          onClick={async () => { setBusy(true); setErr(''); const r = await request(); setBusy(false); if (!r.ok) setErr(r.error) }}>
+          {busy ? 'Sending…' : 'Request verification'}
+        </button>
+      )}
+    </div>
+  )
+}
+
+function ProfileEditor({ org, onSave }: { org: { name: string; description: string; yearsExperience: number; base: string; contact?: string; verifiedAt?: string | null }; onSave: (p: { name: string; description: string; yearsExperience: number; base: string; contact: string }) => void }) {
   const [p, setP] = useState({ name: org.name, description: org.description, yearsExperience: org.yearsExperience, base: org.base, contact: org.contact ?? '' })
   return (
     <form className="card max-w-xl space-y-4 p-5" onSubmit={(e) => { e.preventDefault(); onSave(p) }}>
@@ -173,6 +209,9 @@ function ProfileEditor({ org, onSave }: { org: { name: string; description: stri
         <label className="block text-xs font-semibold text-mute">Based in<input className="input mt-1" value={p.base} onChange={(e) => setP({ ...p, base: e.target.value })} /></label>
       </div>
       <label className="block text-xs font-semibold text-mute">Public contact (phone or email, shown to riders on your rides and bookings)<input className="input mt-1" value={p.contact} maxLength={120} onChange={(e) => setP({ ...p, contact: e.target.value })} /></label>
+      {org.verifiedAt && (p.name !== org.name || p.contact !== (org.contact ?? '')) && (
+        <p className="rounded-lg bg-warn-soft px-3 py-2 text-xs text-warn-ink">Saving a new name or contact removes your Verified badge until BikerSpot checks it again.</p>
+      )}
       <button className="btn btn-primary">Save profile</button>
     </form>
   )

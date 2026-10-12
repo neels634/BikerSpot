@@ -16,7 +16,8 @@ Or download a ready-built debug APK from the **Android APK** workflow run on Git
 
 ## Backend (Supabase) setup
 
-Accounts, profiles, communities, posts, replies, likes, follows, reports and the ride log live in a Supabase project.
+Accounts, profiles, communities, posts, replies, likes, follows, reports, notifications, the ride log, garage, ride highlights,
+ride photos (Supabase Storage) and Book Rides live in a Supabase project.
 The app needs two values: the project URL and its anon (publishable) key. They are committed in `.env` (BikerSpot's
 project), so `npm run dev`, builds and the Android APK all use it. The key is meant to be public;
 row level security in `supabase/migrations/` decides what each rider can read and write.
@@ -25,10 +26,33 @@ Profiles: after signing up, riders land on **Create your profile** (`/welcome`) 
 riding since, riding style, bike and interests. They can save it or skip, and change it any time with **Edit Profile**.
 The photo is cropped and resized in the browser to a small JPEG (metadata stripped) and stored on the profile row.
 
+Garage, ride highlights and ride photos are saved to the rider's account. Who can see them is the rider's profile
+visibility (public, followers only, private). Ride photos are files in the private Storage bucket `ride-photos`
+(created by the migration) and are shown through one-hour signed links. Anything a rider had saved only on a device
+before this is moved into their account the first time they sign in on that device.
+
+Notifications (likes, replies, follows, private-community join requests and approvals, bookings and cancellations
+on your tours, tours you booked being cancelled, organizer verification) are written by database triggers. The app
+refreshes them every minute and when it comes back to the foreground.
+
+Organizer verification: anyone can list tours. Organizers can tap **Request verification** (after adding a public
+contact) in the organizer dashboard. To see requests and approve one, run this in the SQL Editor:
+
+```sql
+select id, name, contact, base, verification_requested_at from organizers
+ where verification_requested_at is not null and verified_at is null order by verification_requested_at;
+
+update organizers set verified_at = now() where id = '<organizer id>';
+```
+
+The organizer gets a notification, and riders see a **Verified organizer** badge on their rides. Changing the organizer
+name or contact removes the badge until it is approved again. To remove it yourself: `update organizers set verified_at = null where id = '…';`
+
 To set up a new project from scratch:
 
 1. Create a free project at [supabase.com](https://supabase.com).
-2. In the project's **SQL Editor**, run every file in `supabase/migrations/` in name order (`…_community.sql`, `…_rides.sql`, `…_book_rides.sql`, `…_profile_details.sql`),
+2. In the project's **SQL Editor**, run every file in `supabase/migrations/` in name order (`…_community.sql`, `…_rides.sql`, `…_book_rides.sql`, `…_profile_details.sql`,
+   `…_organizer_verification.sql`, `…_notifications.sql`, `…_garage_photos.sql`),
    then (optional) `supabase/seed.sql` for starter brand, model and interest communities (they start empty).
 3. **Authentication → Sign In / Providers → Email**: keep it on. "Confirm email" is on by default; riders then confirm by
    email before their first sign-in. In **Authentication → URL Configuration**, set **Site URL** to where the web app is hosted
@@ -41,14 +65,16 @@ To set up a new project from scratch:
 Without these values the app still builds, and the sign-in screen shows a "Backend not connected" notice.
 
 Database security tests (they sign up throwaway users, so use a test project with email confirmation off, never production):
-`SUPABASE_URL=... SUPABASE_ANON_KEY=... npm run test:db`. `scripts/local-supabase/up.sh` runs a local stack for this.
+`SUPABASE_URL=... SUPABASE_ANON_KEY=... npm run test:db`. Add `SUPABASE_DB_URL=postgresql://…` to also run the admin
+step (approving an organizer) through `psql`. `scripts/local-supabase/up.sh` runs a local stack for this, including Storage.
 
 ## What is mocked
 - Maps are schematic SVG (production: MapLibre + licensed tiles/routing). Distances/durations are sample estimates.
 - Bike specs and prices are approximate sample data.
-- Moderation of reports, notifications and ride verification are simulated or not built yet. Rides logged by hand are always `Manual · unverified`.
-- The ride log is stored in the backend (public, followers-only or private per ride). Garage, highlights, photos and saved items are
-  still stored on the device only, and are cleared when a different rider signs in on it.
+- Moderation of reports and ride verification are not built yet. Rides logged by hand are always `Manual · unverified`.
+- Payments are a mock checkout; no money moves.
+- Saved routes, favourite bikes, the compare list and achievement notices are stored on the device only, and are cleared
+  when a different rider signs in on it. Everything else a rider creates is in their account.
 
 ## Layout
 - `src/data/` sample destinations, routes, bikes, communities, posts

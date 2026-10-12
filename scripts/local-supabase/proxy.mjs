@@ -1,6 +1,6 @@
-// Single-origin front for PostgREST (/rest/v1) and Supabase Auth (/auth/v1), like a hosted Supabase project URL.
+// Single-origin front for PostgREST (/rest/v1), Supabase Auth (/auth/v1) and Storage (/storage/v1), like a hosted project URL.
 import http from 'node:http'
-const targets = { '/rest/v1': 3000, '/auth/v1': 9999 }
+const targets = { '/rest/v1': 3000, '/auth/v1': 9999, '/storage/v1': 5000 }
 // The standalone Auth server writes email links as <host>/verify (without /auth/v1); hosted Supabase includes it.
 const passThrough = { '/verify': 9999 }
 http.createServer((req, res) => {

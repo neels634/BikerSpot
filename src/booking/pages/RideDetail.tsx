@@ -7,7 +7,7 @@ import { destById } from '../../data/destinations'
 import type { Route } from '../../data/types'
 import { daysUntil, experienceLabel, quote } from '../service.ts'
 import { useAllRides, useBookingStore } from '../store.ts'
-import { BookPage, Loading, RideCard, StopChain, daysAway, durationLabel, fmtDay, fmtShort, hueFor, inr, useDepartureLeft, useOrganizer } from '../ui.tsx'
+import { BookPage, Loading, RideCard, StopChain, daysAway, durationLabel, fmtDay, fmtShort, hueFor, inr, useDepartureLeft, useOrganizer, VerifiedBadge } from '../ui.tsx'
 import type { Departure, Ride } from '../types.ts'
 
 export default function RideDetailPage() {
@@ -134,10 +134,10 @@ function Detail({ ride, all }: { ride: Ride; all: Ride[] }) {
             <div className="flex items-start gap-3">
               <Avatar username={org?.id ?? 'x'} size={48} />
               <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2"><div className="text-base font-extrabold">{org?.name}</div></div>
+                <div className="flex flex-wrap items-center gap-2"><div className="text-base font-extrabold">{org?.name}</div><VerifiedBadge org={org} /></div>
                 <p className="mt-1 text-sm text-mute">{org?.description}</p>
                 <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-mute"><span>{org?.yearsExperience} yrs experience</span>{org?.base && <span>Based in {org.base}</span>}{org?.contact && <span>Contact: {org.contact}</span>}</div>
-                <p className="mt-2 text-[11px] text-mute">Organizers aren’t verified by BikerSpot yet, so no “verified” status is shown.</p>
+                <p className="mt-2 text-[11px] text-mute">{org?.verifiedAt ? 'BikerSpot checked this organizer’s name and contact details. It doesn’t review each ride, so read the details and policy before booking.' : 'Not verified. Any rider can list rides on BikerSpot; this organizer’s details haven’t been checked.'}</p>
                 <div className="mt-2 text-xs"><span className="font-semibold">Other rides:</span> {all.filter((r) => r.organizerId === ride.organizerId && r.id !== ride.id).map((r) => <Link key={r.id} to={`/book-rides/${r.id}`} className="mr-3 text-accent hover:underline">{r.title}</Link>)}{!all.some((r) => r.organizerId === ride.organizerId && r.id !== ride.id) && 'None yet'}</div>
               </div>
             </div>
