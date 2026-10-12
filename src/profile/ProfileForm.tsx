@@ -1,6 +1,6 @@
 // The profile form used by "Create your profile" (/welcome) and the Edit profile dialog.
 import { useRef, useState, type ReactNode } from 'react'
-import { Camera, Check, Loader2, Trash2 } from 'lucide-react'
+import { Camera, Check, Loader2, LocateFixed, Trash2 } from 'lucide-react'
 import { Avatar, Field } from '../components/ui'
 import { bikes } from '../data/bikes'
 import { useStore } from '../store'
@@ -42,6 +42,23 @@ export function ProfileForm({ initial, onSubmit, submitLabel, secondary, childre
   const set = <K extends keyof ProfileDetails>(k: K, v: ProfileDetails[K]) => setP((x) => ({ ...x, [k]: v }))
   const toggleInterest = (i: string) =>
     set('interests', p.interests.includes(i) ? p.interests.filter((x) => x !== i) : p.interests.length >= MAX_INTERESTS ? p.interests : [...p.interests, i])
+
+  const [locating, setLocating] = useState(false)
+  const [locMsg, setLocMsg] = useState<{ text: string; bad: boolean } | null>(null)
+  const onDetect = async () => {
+    setLocating(true)
+    setLocMsg(null)
+    try {
+      const { detectCity } = await import('./locate')
+      const match = await detectCity()
+      set('location', match.label)
+      setLocMsg({ text: `Set to ${match.label}, ${match.state}. Edit it if that’s not right.`, bad: false })
+    } catch (e) {
+      setLocMsg({ text: e instanceof Error && e.message ? e.message : 'Couldn’t find your location. Type your city instead.', bad: true })
+    } finally {
+      setLocating(false)
+    }
+  }
 
   const onPhoto = async (f: File | undefined) => {
     if (!f) return
@@ -90,7 +107,19 @@ export function ProfileForm({ initial, onSubmit, submitLabel, secondary, childre
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Display name"><input className="input" value={p.displayName} onChange={(e) => set('displayName', e.target.value)} maxLength={40} required /></Field>
-        <Field label="Location"><input className="input" value={p.location} onChange={(e) => set('location', e.target.value)} maxLength={60} placeholder="e.g. Pune" /></Field>
+        <div>
+          <Field label="Location">
+            <div className="flex gap-2">
+              <input className="input min-w-0 flex-1" value={p.location} onChange={(e) => { set('location', e.target.value); setLocMsg(null) }} maxLength={60} placeholder="e.g. Pune" />
+              <button type="button" className="btn btn-ghost shrink-0" disabled={locating} onClick={() => void onDetect()} title="Fill in your city from your location">
+                {locating ? <Loader2 size={15} className="animate-spin" /> : <LocateFixed size={15} />} {locating ? 'Finding…' : 'Detect'}
+              </button>
+            </div>
+          </Field>
+          <p className={`mt-1 text-xs ${locMsg?.bad ? 'text-bad' : 'text-mute'}`} role={locMsg?.bad ? 'alert' : undefined}>
+            {locMsg?.text ?? 'Detect saves only your city name, never your exact location.'}
+          </p>
+        </div>
       </div>
       <Field label="Bio" hint="One line shown under your name."><input className="input" value={p.bio} onChange={(e) => set('bio', e.target.value)} maxLength={120} placeholder="Weekend ghat rider, chai stop expert" /></Field>
       <Field label="About me"><textarea className="input" rows={4} value={p.about} onChange={(e) => set('about', e.target.value)} maxLength={600} placeholder="How you got into riding, favourite roads, what you’re planning next…" /></Field>

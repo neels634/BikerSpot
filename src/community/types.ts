@@ -54,6 +54,10 @@ export interface Post {
   type: PostType
   content: string
   routeId: string | null
+  /** Storage paths in the private post-images bucket (0–4), shown in order. */
+  images: string[]
+  /** Signed links for `images`, same order ('' where a link couldn't be made). Filled by api.ts, not stored. */
+  imageUrls: string[]
   likeCount: number
   commentCount: number
   /** ISO timestamp; also the pagination cursor. */

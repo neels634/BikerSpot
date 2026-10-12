@@ -1,5 +1,6 @@
 // Client-side cache of community data for the signed-in rider. Not persisted: the backend is the source of truth.
 // Posts are cached by id so a like or new reply shows up on every feed that lists the post.
+import { removePhotos } from '../media/upload'
 import { create } from 'zustand'
 import { useStore } from '../store'
 import * as api from './api'
@@ -20,7 +21,7 @@ interface CommunityState {
   loadMine: () => Promise<void>
   reset: () => void
   remember: (posts: Post[]) => Promise<void>
-  publish: (input: { content: string; type: PostType; communityId?: string | null; routeId?: string | null }) => Promise<Post>
+  publish: (input: { content: string; type: PostType; communityId?: string | null; routeId?: string | null; images?: string[] }) => Promise<Post>
   remove: (postId: string) => Promise<void>
   toggleLike: (postId: string) => Promise<void>
   bumpComments: (postId: string, by: number) => void
@@ -92,7 +93,10 @@ export const useCommunity = create<CommunityState>()((set, get) => ({
 
   remove: async (postId) => {
     try {
+      const images = get().posts[postId]?.images ?? []
       await api.deletePost(postId)
+      // Only the author can delete their files (Storage rules); for a community owner removing a post this is a no-op.
+      void removePhotos('post-images', images)
       set((s) => {
         const posts = { ...s.posts }
         delete posts[postId]

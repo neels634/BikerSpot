@@ -59,8 +59,8 @@ describe('garage, highlights and photos', { skip: !url || !key ? 'set SUPABASE_U
     await cy.c.from('garage_bikes').update({ nickname: 'hacked' }).eq('user_id', ana.id)
     await cy.c.from('ride_photos').delete().eq('user_id', ana.id)
     await cy.c.storage.from('ride-photos').remove([photoPath])
-    assert.equal((await ana.c.from('garage_bikes').select('nickname').single()).data!.nickname, 'Yeti')
-    assert.equal((await ana.c.from('ride_photos').select('id')).data!.length, 1)
+    assert.equal((await ana.c.from('garage_bikes').select('nickname').eq('user_id', ana.id).single()).data!.nickname, 'Yeti')
+    assert.equal((await ana.c.from('ride_photos').select('id').eq('user_id', ana.id)).data!.length, 1)
     assert.equal((await ana.c.storage.from('ride-photos').createSignedUrl(photoPath, 60)).error, null, 'file still there')
   })
 
@@ -73,12 +73,12 @@ describe('garage, highlights and photos', { skip: !url || !key ? 'set SUPABASE_U
     await ana.c.from('profiles').update({ profile_visibility: 'private' }).eq('id', ana.id)
     assert.equal((await ben.c.from('ride_highlights').select('kind').eq('user_id', ana.id)).data!.length, 0)
     assert.ok((await ben.c.storage.from('ride-photos').createSignedUrl(photoPath, 60)).error)
-    assert.equal((await ana.c.from('garage_bikes').select('id')).data!.length, 1, 'the rider still sees their own')
+    assert.equal((await ana.c.from('garage_bikes').select('id').eq('user_id', ana.id)).data!.length, 1, 'the rider still sees their own')
   })
 
   it('lets the rider delete their photo file and row', async () => {
     assert.equal((await ana.c.storage.from('ride-photos').remove([photoPath])).error, null)
     assert.equal((await ana.c.from('ride_photos').delete().eq('path', photoPath)).error, null)
-    assert.equal((await ana.c.from('ride_photos').select('id')).data!.length, 0)
+    assert.equal((await ana.c.from('ride_photos').select('id').eq('user_id', ana.id)).data!.length, 0)
   })
 })

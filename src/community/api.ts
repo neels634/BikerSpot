@@ -2,6 +2,7 @@
 // Row level security (supabase/migrations) decides what each rider can see and change; nothing here is trusted.
 import { friendlyError, supabase } from '../backend/supabase'
 import { useStore } from '../store'
+import { signPhotos } from '../media/upload'
 import { COMMUNITY_SELECT, POST_SELECT, searchTerm, tabTypes, toAuthor, toComment, toCommunity, toPost, toProfile } from './feed'
 import type { Comment, Community, FeedTab, Member, Membership, Post, PostType, RiderProfile, Visibility } from './types'
 
@@ -29,6 +30,13 @@ const me = () => {
 
 /* ---------------- posts ---------------- */
 
+/** Adds signed links for post photos (one Storage request per page). Storage only signs photos of posts the rider
+ *  can see; a post whose links fail still shows its text. */
+async function withPhotoLinks(posts: Post[]): Promise<Post[]> {
+  const urls = await signPhotos('post-images', posts.flatMap((p) => p.images))
+  return posts.map((p) => (p.images.length ? { ...p, imageUrls: p.images.map((x) => urls.get(x) ?? '') } : p))
+}
+
 export async function fetchPosts(opts: { communityId?: string; authorId?: string; tab?: FeedTab; before?: string; search?: string; limit?: number } = {}): Promise<Post[]> {
   let q = supabase.from('posts').select(POST_SELECT).order('created_at', { ascending: false }).limit(opts.limit ?? PAGE)
   if (opts.communityId) q = q.eq('community_id', opts.communityId)
@@ -41,12 +49,12 @@ export async function fetchPosts(opts: { communityId?: string; authorId?: string
     if (!t) return []
     q = q.ilike('content', `%${t}%`)
   }
-  return check(await q, 'Couldn’t load posts.').map((r) => toPost(r as Record<string, unknown>))
+  return withPhotoLinks(check(await q, 'Couldn’t load posts.').map((r) => toPost(r as Record<string, unknown>)))
 }
 
 export async function fetchPost(id: string): Promise<Post | null> {
   const row = checkMaybe(await supabase.from('posts').select(POST_SELECT).eq('id', id).maybeSingle(), 'Couldn’t load this post.')
-  return row ? toPost(row as Record<string, unknown>) : null
+  return row ? (await withPhotoLinks([toPost(row as Record<string, unknown>)]))[0] : null
 }
 
 /** Which of these posts the signed-in rider has liked. */
@@ -56,16 +64,16 @@ export async function fetchLiked(postIds: string[]): Promise<string[]> {
   return rows.map((r) => r.post_id as string)
 }
 
-export async function createPost(input: { content: string; type: PostType; communityId?: string | null; routeId?: string | null }): Promise<Post> {
+export async function createPost(input: { content: string; type: PostType; communityId?: string | null; routeId?: string | null; images?: string[] }): Promise<Post> {
   const row = check(
     await supabase
       .from('posts')
-      .insert({ content: input.content.trim(), type: input.type, community_id: input.communityId || null, route_id: input.routeId || null })
+      .insert({ content: input.content.trim(), type: input.type, community_id: input.communityId || null, route_id: input.routeId || null, images: input.images ?? [] })
       .select(POST_SELECT)
       .single(),
     'Couldn’t publish your post. Try again.',
   )
-  return toPost(row as Record<string, unknown>)
+  return (await withPhotoLinks([toPost(row as Record<string, unknown>)]))[0]
 }
 
 export async function deletePost(id: string) {

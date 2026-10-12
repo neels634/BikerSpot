@@ -32,4 +32,10 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- "Detect" on the profile Location field. The app asks for approximate location only and saves just the city name. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
+    <!-- Photos use the system camera app and photo picker, so no CAMERA or storage permission is needed. -->
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
 </manifest>
