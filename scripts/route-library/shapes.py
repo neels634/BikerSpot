@@ -135,6 +135,8 @@ for n, key in enumerate(keys, 1):
 banned = []
 for key in EXTRA:
     a, b = key.split(">")
+    if key not in LEGS and f"{b}>{a}" in LEGS:  # the matrix stores some pairs one way round only
+        key, a, b = f"{b}>{a}", b, a
     if key in shapes or f"{b}>{a}" in shapes or key not in LEGS or a not in PLACES or b not in PLACES:
         continue
     url = (f"{BASE}/route/v1/driving/{PLACES[a]['lon']:.6f},{PLACES[a]['lat']:.6f};{PLACES[b]['lon']:.6f},{PLACES[b]['lat']:.6f}"
