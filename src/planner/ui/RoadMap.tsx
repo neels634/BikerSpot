@@ -110,7 +110,9 @@ export default function RoadMap({ points, alternatives = [], services, activeId,
   // Route, alternatives and context places as map layers.
   useEffect(() => {
     const map = mapRef.current
-    if (!map || !ready || !map.isStyleLoaded()) return
+    // `ready` only bumps on style.load, after which sources and layers can be added (isStyleLoaded() can still be
+    // false then while sprites/tiles load, so don't gate on it).
+    if (!map || !ready) return
     const onRoute = new Set(destIds)
     const data = {
       route: {
@@ -202,20 +204,21 @@ export default function RoadMap({ points, alternatives = [], services, activeId,
   const zoomBtn = 'grid h-9 w-9 place-items-center border-line text-ink hover:bg-surface-2'
   return (
     <div className={`relative h-full w-full ${className}`}>
-      <div ref={box} className="bs-roadmap absolute inset-0" role="region" aria-label={`Road map: ${points.map((p) => destById(p.destId)?.name).join(', then ')}`} />
+      {/* Inline position: MapLibre's stylesheet sets .maplibregl-map { position: relative }, which would collapse this to 0 px. */}
+      <div ref={box} className="bs-roadmap" style={{ position: 'absolute', inset: 0 }} role="region" aria-label={`Road map: ${points.map((p) => destById(p.destId)?.name).join(', then ')}`} />
       <div className="absolute right-2.5 top-2.5 flex flex-col overflow-hidden rounded-lg border border-line bg-surface shadow-md" role="group" aria-label="Map zoom">
         <button type="button" className={`${zoomBtn} border-b`} aria-label="Zoom in" onClick={() => mapRef.current?.zoomIn()}><Plus size={16} /></button>
         <button type="button" className={`${zoomBtn} border-b`} aria-label="Zoom out" onClick={() => mapRef.current?.zoomOut()}><Minus size={16} /></button>
         <button type="button" className={zoomBtn} aria-label="Fit route to view" onClick={() => fit()}><Crosshair size={15} /></button>
       </div>
-      <div className="pointer-events-none absolute bottom-7 left-2.5 right-14 flex flex-wrap gap-x-3 gap-y-1 rounded-lg bg-surface/90 px-2.5 py-1.5 text-[10px] font-medium text-ink/80 shadow">
+      <div className="pointer-events-none absolute bottom-7 left-2 right-12 flex flex-wrap gap-x-2.5 gap-y-0.5 rounded-lg bg-surface/90 px-2 py-1 text-[10px] font-medium text-ink/80 shadow sm:left-2.5 sm:right-14 sm:gap-x-3 sm:gap-y-1 sm:px-2.5 sm:py-1.5">
         <span className="flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-full bg-good" /> Start</span>
-        <span className="flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-full bg-accent" /> Stop</span>
+        <span className="hidden items-center gap-1 sm:flex"><i className="h-2.5 w-2.5 rounded-full bg-accent" /> Stop</span>
         <span className="flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-full bg-ink" /> Destination</span>
-        <span className="flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-sm bg-[#2f6fb2]" /> Fuel</span>
-        <span className="flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-sm bg-[#c9751b]" /> Food</span>
+        <span className="hidden items-center gap-1 sm:flex"><i className="h-2.5 w-2.5 rounded-sm bg-[#2f6fb2]" /> Fuel</span>
+        <span className="hidden items-center gap-1 sm:flex"><i className="h-2.5 w-2.5 rounded-sm bg-[#c9751b]" /> Food</span>
         <span className="flex items-center gap-1"><i className="h-[3px] w-4 rounded bg-[#a56a2f]" /> Road route</span>
-        {straightCount > 0 && <span className="flex items-center gap-1"><i className="h-0 w-4 border-t-2 border-dotted border-[#a56a2f]" /> Straight line: road not mapped yet ({straightCount} leg{straightCount === 1 ? '' : 's'})</span>}
+        {straightCount > 0 && <span className="flex items-center gap-1"><i className="h-0 w-4 border-t-2 border-dotted border-[#a56a2f]" /> Straight line, road not mapped yet ({straightCount})</span>}
         {points.some((p) => approx(p.destId)) && <span>≈ approximate pin</span>}
       </div>
     </div>
