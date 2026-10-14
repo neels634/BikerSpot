@@ -18,7 +18,7 @@ import { Connect } from '../ui/Connect.tsx'
 import { Itinerary } from '../ui/Itinerary.tsx'
 import { Meetup } from '../ui/Meetup.tsx'
 import { AltCards, CompareTable, Highlights, PlanHeader, SafetyNotes } from '../ui/PlanParts.tsx'
-import { PlannerMap } from '../ui/PlannerMap.tsx'
+import { PlannerMapView } from '../ui/PlannerMapView.tsx'
 import { PrefsForm } from '../ui/PrefsForm.tsx'
 import { Refine, type RefineEntry } from '../ui/Refine.tsx'
 import { PostModal } from '../ui/PostModal.tsx'
@@ -288,7 +288,7 @@ export default function PlannerPage() {
 
                 <div className="grid grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-2 [&>*]:min-w-0">
                   <div className="card h-[380px] overflow-hidden sm:h-[460px] xl:sticky xl:top-20 xl:h-[600px] xl:self-start">
-                    <PlannerMap
+                    <PlannerMapView
                       points={plan.points}
                       alternatives={result.plans.filter((x) => x.id !== plan.id).map((x) => ({ id: x.id, label: `${x.name} (alternative)`, destIds: x.points.map((p) => p.destId) }))}
                       services={summary.services}
