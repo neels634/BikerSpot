@@ -18,6 +18,7 @@ input CSV ──► geocode.py ──► data/geocoded.json ──► build_plac
 | `build_places.py` | Merges geocoded places with the 27 prototype destinations into one id-keyed list. | — |
 | `route.py` | Road distance/time matrix for all places (table service), then turn-by-turn checks of every library leg and every pair that could cross a road closed to two-wheelers; violating legs are re-routed through via points in `vias.json`. | OSRM public demo (≤1 req/s) |
 | `gen_ts.py` | Writes the TypeScript data, derives category/traits/notes/fuel towns for new places. | — |
+| `shapes.py` | Road lines for the map (`public/geo/leg-shapes.json`): every checked leg through the same via points, plus the extra planner legs in `data/planner-legs.json` (each checked against `BANNED` by road name; legs on restricted roads or whose length disagrees with `legs.json` by more than 2 % are left out and drawn as labelled straight lines). Lines simplified to ~30 m. | OSRM public demo (≤1 req/s) |
 
 ```bash
 cd scripts/route-library
@@ -26,6 +27,7 @@ python3 geocode.py data/geocoded.json                      # only re-queries pla
 python3 build_places.py data/geocoded.json ../../src/data/destinations.ts data/places.json
 python3 route.py data/places.json input/bikerspot_1000_motorcycle_routes.csv data/vias.json data/legs.json
 python3 gen_ts.py data/places.json data/legs.json input/bikerspot_1000_motorcycle_routes.csv ../../src/data/library
+python3 shapes.py data/places.json data/legs.json data/vias.json data/shapes.cache.json ../../public/geo/leg-shapes.json data/planner-legs.json
 cd ../.. && npm test
 ```
 

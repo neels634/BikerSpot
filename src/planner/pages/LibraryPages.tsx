@@ -19,7 +19,7 @@ import {
   type LibraryFilters, type LibraryRoute, type OptionSort,
 } from '../library.ts'
 import { defaultPrefs } from '../store.ts'
-import { PlannerMap } from '../ui/PlannerMap.tsx'
+import { PlannerMapView } from '../ui/PlannerMapView.tsx'
 
 const CITIES = [{ id: 'pune', label: 'Pune' }, { id: 'mumbai', label: 'Mumbai' }, { id: 'nashik', label: 'Nashik' }]
 const nameOf = (id: string) => destById(id)?.name ?? id
@@ -226,7 +226,7 @@ export function RouteOptionsPage() {
       {sel && selItin && (
         <div className="card mb-5 overflow-hidden">
           <div className="h-64 sm:h-80">
-            <PlannerMap
+            <PlannerMapView
               points={selItin.plan.points}
               alternatives={ending.filter((r) => r.id !== sel.id).slice(0, 6).map((r) => ({ id: r.id, label: r.id, destIds: [r.city, ...r.stops] }))}
               services={[]}
@@ -303,7 +303,7 @@ export function LibraryRouteDetailPage() {
       <LibNav active="library" />
       <Link to={`/explore/routes/to/${destId}?city=${route.city}`} className="mb-3 inline-block text-sm text-mute hover:text-ink">← All route options to {nameOf(destId)}</Link>
       <div className="card mb-5 overflow-hidden">
-        <div className="h-64 sm:h-80"><PlannerMap points={plan.points} services={summary.services} /></div>
+        <div className="h-64 sm:h-80"><PlannerMapView points={plan.points} services={summary.services} /></div>
         <div className="p-5">
           <div className="mb-2 flex flex-wrap items-center gap-1.5 text-xs text-mute"><span className="font-mono">{route.id}</span><span>·</span><span>{route.corridor}</span><span>·</span><span>{route.theme}</span></div>
           <h1 className="font-display text-3xl font-extrabold leading-tight sm:text-4xl">{nameOf(route.city)} → {nameOf(destId)}</h1>
