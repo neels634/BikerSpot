@@ -49,8 +49,10 @@ describe('upload error messages', () => {
     assert.match(uploadErrorMessage('The object exceeded the maximum allowed size', fb), /too large/)
     assert.match(uploadErrorMessage('"exp" claim timestamp check failed', fb), /Sign in again/)
   })
+  it('says when Storage permissions refused the upload', () => {
+    assert.match(uploadErrorMessage('new row violates row-level security policy', fb), /photo storage permissions/)
+  })
   it('leaves anything else to the fallback', () => {
-    assert.equal(uploadErrorMessage('new row violates row-level security policy', fb), fb)
     assert.equal(uploadErrorMessage('', fb), fb)
   })
 })
