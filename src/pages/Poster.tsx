@@ -1,459 +1,386 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Download, ImagePlus, Info, X } from 'lucide-react'
-import { OUTLINE } from '../components/RouteMap'
-import { Field, PageHeader, fmtHours } from '../components/ui'
+import { Download, Info, Loader2, Palette as PaletteIcon, Send, Share2, Star, X } from 'lucide-react'
+import { Field, Modal, PageHeader } from '../components/ui'
+import { Composer } from '../components/Composer'
+import { PhotoButtons } from '../media/PhotoButtons'
+import { prepareImage } from '../media/image'
 import { bikeName } from '../data/bikes'
-import { destById, destinations, routeById, routes } from '../data/destinations'
+import { routeById, routes } from '../data/destinations'
+import { loadLegShapes } from '../map/legShapes'
+import type { LegShapes } from '../map/geometry'
+import { libraryRouteById, libraryRoutes } from '../planner/library'
+import { useMySavedPlans } from '../planner/store'
+import { fmtMonth, fromCuratedRoute, fromLibraryRoute, fromMonth, fromRide, fromSavedPlan, monthsWithRides, posterFileName } from '../poster/data'
+import { PALETTES, paletteById, withAccent } from '../poster/palettes'
+import { DESIGN_LIST, PHOTO_DESIGNS, loadPosterFonts, renderPoster, type PosterImage } from '../poster/render'
+import { canShareFiles, canvasToBlob, downloadPoster, isNative, sharePoster } from '../poster/share'
+import type { DesignId, Format, PaletteId, PosterData, PosterOptions, ShowKey } from '../poster/types'
 import { useStore } from '../store'
 
-type Template = 'minimal' | 'cinematic' | 'dark' | 'scenic' | 'stats'
-type Format = 'square' | 'portrait' | 'story'
-const SIZES: Record<Format, [number, number]> = { square: [1080, 1080], portrait: [1080, 1350], story: [1080, 1920] }
-const TEMPLATES: { id: Template; label: string }[] = [
-  { id: 'minimal', label: 'Minimal route map' },
-  { id: 'cinematic', label: 'Cinematic travel poster' },
-  { id: 'dark', label: 'Dark premium' },
-  { id: 'scenic', label: 'Scenic photo-led' },
-  { id: 'stats', label: 'Statistics card' },
+type Source = 'ride' | 'plan' | 'route' | 'month'
+const SOURCES: { id: Source; label: string; title: string }[] = [{ id: 'ride', label: 'Ride', title: 'A completed ride' }, { id: 'plan', label: 'Plan', title: 'A plan saved in the AI Ride Planner' }, { id: 'route', label: 'Library', title: 'Any of the 1,000 library routes' }, { id: 'month', label: 'Month', title: 'All your rides in a month' }]
+const FORMATS: { id: Format; label: string; hint: string }[] = [
+  { id: 'story', label: 'Story 9:16', hint: '1080×1920' }, { id: 'portrait', label: 'Portrait 4:5', hint: '1080×1350' },
+  { id: 'square', label: 'Square 1:1', hint: '1080×1080' }, { id: 'a4', label: 'Print A4', hint: '2480×3508' },
 ]
+const SHOW: { id: ShowKey; label: string }[] = [
+  { id: 'distance', label: 'Distance' }, { id: 'time', label: 'Ride time' }, { id: 'date', label: 'Date' }, { id: 'bike', label: 'Motorcycle' },
+  { id: 'stops', label: 'Stops' }, { id: 'verification', label: 'Verification' }, { id: 'username', label: 'Username' }, { id: 'qr', label: 'QR to route' },
+]
+const MAX_PHOTOS = 3
 
-interface Cfg {
-  template: Template
-  format: Format
-  title: string
-  tag: string
-  points: { name: string; lat: number; lon: number }[]
-  stats: { label: string; value: string }[]
-  brand: boolean
-  note?: string
-  hue: number
-}
-
-/* ---------- drawing helpers ---------- */
-const COS = Math.cos((19 * Math.PI) / 180)
-const plane = (lat: number, lon: number): [number, number] => [lon * COS, -lat]
-
-function fitTransform(points: Cfg['points'], box: { x: number; y: number; w: number; h: number }, pad: number) {
-  const ps = points.map((p) => plane(p.lat, p.lon))
-  let x0 = Math.min(...ps.map((p) => p[0])), x1 = Math.max(...ps.map((p) => p[0]))
-  let y0 = Math.min(...ps.map((p) => p[1])), y1 = Math.max(...ps.map((p) => p[1]))
-  const minSpan = 0.32
-  if (x1 - x0 < minSpan) { const c = (x0 + x1) / 2; x0 = c - minSpan / 2; x1 = c + minSpan / 2 }
-  if (y1 - y0 < minSpan) { const c = (y0 + y1) / 2; y0 = c - minSpan / 2; y1 = c + minSpan / 2 }
-  const iw = box.w - pad * 2
-  const ih = box.h - pad * 2
-  const k = Math.min(iw / (x1 - x0), ih / (y1 - y0))
-  const ox = box.x + pad + (iw - (x1 - x0) * k) / 2
-  const oy = box.y + pad + (ih - (y1 - y0) * k) / 2
-  return (lat: number, lon: number): [number, number] => {
-    const [px, py] = plane(lat, lon)
-    return [ox + (px - x0) * k, oy + (py - y0) * k]
-  }
-}
-
-function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
-  ctx.beginPath()
-  ctx.moveTo(x + r, y)
-  ctx.arcTo(x + w, y, x + w, y + h, r)
-  ctx.arcTo(x + w, y + h, x, y + h, r)
-  ctx.arcTo(x, y + h, x, y, r)
-  ctx.arcTo(x, y, x + w, y, r)
-  ctx.closePath()
-}
-
-interface MapTheme { bg?: string; land: string; landStroke: string; grid: string; line: string; glow: string; dot: string; label: string }
-
-function drawMap(ctx: CanvasRenderingContext2D, cfg: Cfg, box: { x: number; y: number; w: number; h: number }, t: MapTheme, radius = 28, scale = 1) {
-  ctx.save()
-  roundRect(ctx, box.x, box.y, box.w, box.h, radius)
-  ctx.clip()
-  if (t.bg) { ctx.fillStyle = t.bg; ctx.fillRect(box.x, box.y, box.w, box.h) }
-  const tf = fitTransform(cfg.points, box, Math.min(box.w, box.h) * 0.16)
-  // grid
-  ctx.strokeStyle = t.grid
-  ctx.lineWidth = 1
-  for (let gx = box.x; gx < box.x + box.w; gx += 54 * scale) { ctx.beginPath(); ctx.moveTo(gx, box.y); ctx.lineTo(gx, box.y + box.h); ctx.stroke() }
-  for (let gy = box.y; gy < box.y + box.h; gy += 54 * scale) { ctx.beginPath(); ctx.moveTo(box.x, gy); ctx.lineTo(box.x + box.w, gy); ctx.stroke() }
-  // land
-  ctx.beginPath()
-  OUTLINE.forEach(([lon, lat], i) => { const [x, y] = tf(lat, lon); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y) })
-  ctx.closePath()
-  ctx.fillStyle = t.land
-  ctx.fill()
-  ctx.strokeStyle = t.landStroke
-  ctx.lineWidth = 3 * scale
-  ctx.lineJoin = 'round'
-  ctx.stroke()
-  // route
-  const pts = cfg.points.map((p) => tf(p.lat, p.lon))
-  const path = new Path2D()
-  pts.forEach((p, i) => {
-    if (i === 0) return path.moveTo(pts[0][0], pts[0][1])
-    const a = pts[i - 1]
-    const mx = (a[0] + p[0]) / 2, my = (a[1] + p[1]) / 2
-    path.quadraticCurveTo(mx - (p[1] - a[1]) * 0.14, my + (p[0] - a[0]) * 0.14, p[0], p[1])
-  })
-  ctx.lineCap = 'round'
-  ctx.strokeStyle = t.glow
-  ctx.lineWidth = 16 * scale
-  ctx.stroke(path)
-  ctx.strokeStyle = t.line
-  ctx.lineWidth = 6 * scale
-  ctx.stroke(path)
-  // markers + labels
-  const fs = 26 * scale
-  cfg.points.forEach((p, i) => {
-    const [x, y] = pts[i]
-    const end = i === 0 || i === pts.length - 1
-    ctx.beginPath()
-    ctx.arc(x, y, (end ? 14 : 8) * scale, 0, Math.PI * 2)
-    ctx.fillStyle = end ? t.line : t.dot
-    ctx.fill()
-    ctx.lineWidth = 4 * scale
-    ctx.strokeStyle = t.bg ?? '#000'
-    ctx.stroke()
-    if (end) {
-      ctx.font = `700 ${fs}px "Inter", sans-serif`
-      ctx.fillStyle = t.label
-      ctx.textAlign = x > box.x + box.w * 0.62 ? 'right' : 'left'
-      const dx = ctx.textAlign === 'right' ? -22 * scale : 22 * scale
-      ctx.fillText(p.name.toUpperCase(), x + dx, y + fs * 0.35)
+/* Studio choices are remembered on this device only (not rider data). Older or partial saved values fall back to defaults. */
+interface Prefs { design: DesignId; palette: PaletteId; accent: string; format: Format; show: Record<ShowKey, boolean> }
+const PREFS_KEY = 'bikerspot-poster-v1'
+const DEFAULT_PREFS: Prefs = { design: 'topo', palette: 'brand', accent: '', format: 'portrait', show: { distance: true, time: true, date: true, bike: true, stops: true, verification: true, username: false, qr: false } }
+function loadPrefs(): Prefs {
+  try {
+    const p = JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') as Partial<Prefs>
+    return {
+      design: DESIGN_LIST.some((d) => d.id === p.design) ? p.design! : DEFAULT_PREFS.design,
+      palette: PALETTES.some((x) => x.id === p.palette) ? p.palette! : DEFAULT_PREFS.palette,
+      accent: typeof p.accent === 'string' ? p.accent : '',
+      format: FORMATS.some((f) => f.id === p.format) ? p.format! : DEFAULT_PREFS.format,
+      show: { ...DEFAULT_PREFS.show, ...(p.show ?? {}) },
     }
-  })
-  ctx.restore()
+  } catch {
+    return DEFAULT_PREFS
+  }
 }
 
-function text(ctx: CanvasRenderingContext2D, s: string, x: number, y: number, o: { size: number; weight?: number; color: string; align?: CanvasTextAlign; display?: boolean; track?: number; max?: number }) {
-  let size = o.size
-  const font = (sz: number) => `${o.weight ?? 600} ${sz}px ${o.display ? '"Barlow Condensed", "Inter", sans-serif' : '"Inter", sans-serif'}`
-  ctx.font = font(size)
-  if (o.max) while (ctx.measureText(s).width > o.max && size > 14) { size -= 2; ctx.font = font(size) }
-  ctx.fillStyle = o.color
-  ctx.textAlign = o.align ?? 'left'
-  ;(ctx as unknown as { letterSpacing: string }).letterSpacing = `${o.track ?? 0}px`
-  ctx.fillText(s, x, y)
-  ;(ctx as unknown as { letterSpacing: string }).letterSpacing = '0px'
-}
+interface StudioPhoto extends PosterImage { id: string; url: string }
+const loadImage = (url: string) => new Promise<HTMLImageElement>((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => fail(new Error('Couldn’t use that photo.')); i.src = url })
 
-function drawPhotoOrScene(ctx: CanvasRenderingContext2D, img: HTMLImageElement | null, box: { x: number; y: number; w: number; h: number }, hue = 20) {
-  ctx.save()
-  ctx.beginPath()
-  ctx.rect(box.x, box.y, box.w, box.h)
-  ctx.clip()
-  if (img) {
-    const k = Math.max(box.w / img.width, box.h / img.height)
-    ctx.drawImage(img, box.x + (box.w - img.width * k) / 2, box.y + (box.h - img.height * k) / 2, img.width * k, img.height * k)
-  } else {
-    const g = ctx.createLinearGradient(0, box.y, 0, box.y + box.h)
-    g.addColorStop(0, '#1b2a41')
-    g.addColorStop(0.55, `hsl(${hue + 10} 70% 45%)`)
-    g.addColorStop(1, '#ffb347')
-    ctx.fillStyle = g
-    ctx.fillRect(box.x, box.y, box.w, box.h)
-    const layers = [['#2a2438', 0.55], ['#1a1626', 0.7], ['#0e0b14', 0.85]] as const
-    layers.forEach(([c, base], li) => {
-      ctx.beginPath()
-      ctx.moveTo(box.x, box.y + box.h)
-      for (let i = 0; i <= 12; i++) ctx.lineTo(box.x + (box.w / 12) * i, box.y + box.h * (base - 0.08 * Math.abs(Math.sin(i * 1.7 + li * 2.3))))
-      ctx.lineTo(box.x + box.w, box.y + box.h)
-      ctx.closePath()
-      ctx.fillStyle = c
-      ctx.fill()
-    })
-  }
-  ctx.restore()
-}
-
-function brandMark(ctx: CanvasRenderingContext2D, x: number, y: number, color: string, accent: string, align: 'left' | 'center' = 'left') {
-  ctx.font = '800 34px "Barlow Condensed", "Inter", sans-serif'
-  ;(ctx as unknown as { letterSpacing: string }).letterSpacing = '3px'
-  const wb = ctx.measureText('BIKER').width
-  const ws = ctx.measureText('SPOT').width
-  ;(ctx as unknown as { letterSpacing: string }).letterSpacing = '0px'
-  const x0 = align === 'center' ? x - (wb + ws + 4) / 2 : x
-  text(ctx, 'BIKER', x0, y, { size: 34, weight: 800, color, display: true, track: 3 })
-  text(ctx, 'SPOT', x0 + wb + 4, y, { size: 34, weight: 800, color: accent, display: true, track: 3 })
-}
-
-function drawStatsRow(ctx: CanvasRenderingContext2D, stats: Cfg['stats'], x: number, y: number, w: number, o: { label: string; value: string; size?: number; align?: CanvasTextAlign }) {
-  if (!stats.length) return
-  const colW = w / stats.length
-  stats.forEach((s, i) => {
-    const cx = o.align === 'center' ? x + colW * i + colW / 2 : x + colW * i
-    text(ctx, s.label.toUpperCase(), cx, y, { size: 20, weight: 600, color: o.label, track: 3, align: o.align, max: colW - 16 })
-    text(ctx, s.value, cx, y + (o.size ?? 56) + 10, { size: o.size ?? 56, weight: 800, color: o.value, display: true, align: o.align, max: colW - 16 })
-  })
-}
-
-function render(canvas: HTMLCanvasElement, cfg: Cfg, photo: HTMLImageElement | null) {
-  const [w, h] = SIZES[cfg.format]
-  canvas.width = w
-  canvas.height = h
-  const ctx = canvas.getContext('2d')!
-  const m = w * 0.07
-  const accent = '#ff5a1f'
-  const hue = cfg.hue
-  ctx.clearRect(0, 0, w, h)
-
-  if (cfg.template === 'minimal') {
-    ctx.fillStyle = '#f3efe6'
-    ctx.fillRect(0, 0, w, h)
-    text(ctx, cfg.tag.toUpperCase(), m, m + 20, { size: 24, weight: 700, color: accent, track: 5 })
-    text(ctx, cfg.title.toUpperCase(), m, m + 20 + w * 0.11, { size: w * 0.105, weight: 800, color: '#151515', display: true, max: w - m * 2 })
-    const mapTop = m + 20 + w * 0.17
-    const statsH = cfg.stats.length ? 150 : 0
-    const mapBox = { x: m, y: mapTop, w: w - m * 2, h: h - mapTop - m - statsH - (cfg.brand ? 50 : 20) }
-    drawMap(ctx, cfg, mapBox, { bg: '#e8e2d4', land: '#f7f4ec', landStroke: '#c9c1ad', grid: 'rgba(0,0,0,.05)', line: accent, glow: 'rgba(255,90,31,.2)', dot: '#151515', label: '#151515' }, 18)
-    drawStatsRow(ctx, cfg.stats, m, mapBox.y + mapBox.h + 56, w - m * 2, { label: '#7b7568', value: '#151515', size: 60 })
-    if (cfg.brand) brandMark(ctx, m, h - m + 6, '#151515', accent)
-  }
-
-  if (cfg.template === 'dark') {
-    ctx.fillStyle = '#0b0c0e'
-    ctx.fillRect(0, 0, w, h)
-    ctx.strokeStyle = 'rgba(255,255,255,.1)'
-    ctx.lineWidth = 2
-    roundRect(ctx, 24, 24, w - 48, h - 48, 36)
-    ctx.stroke()
-    text(ctx, cfg.tag.toUpperCase(), m + 10, m + 30, { size: 24, weight: 700, color: accent, track: 5 })
-    text(ctx, cfg.title.toUpperCase(), m + 10, m + 30 + w * 0.12, { size: w * 0.115, weight: 800, color: '#f2f3f5', display: true, max: w - m * 2 - 20 })
-    const top = m + 30 + w * 0.2
-    const statsH = cfg.stats.length ? 170 : 0
-    const mapBox = { x: m + 10, y: top, w: w - m * 2 - 20, h: h - top - m - statsH - (cfg.brand ? 60 : 24) }
-    drawMap(ctx, cfg, mapBox, { bg: '#12151a', land: '#1a1f27', landStroke: '#323a47', grid: 'rgba(255,255,255,.035)', line: accent, glow: 'rgba(255,90,31,.28)', dot: '#f2f3f5', label: '#f2f3f5' })
-    drawStatsRow(ctx, cfg.stats, m + 10, mapBox.y + mapBox.h + 58, w - m * 2 - 20, { label: '#8b93a0', value: '#fff', size: 62 })
-    if (cfg.brand) brandMark(ctx, m + 10, h - m - 6, '#f2f3f5', accent)
-    if (photo) { ctx.save(); ctx.beginPath(); ctx.arc(w - m - 90, m + 60, 70, 0, Math.PI * 2); ctx.clip(); drawPhotoOrScene(ctx, photo, { x: w - m - 160, y: m - 10, w: 140, h: 140 }); ctx.restore(); ctx.strokeStyle = accent; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(w - m - 90, m + 60, 70, 0, Math.PI * 2); ctx.stroke() }
-  }
-
-  if (cfg.template === 'cinematic') {
-    drawPhotoOrScene(ctx, photo, { x: 0, y: 0, w, h }, hue)
-    const g = ctx.createLinearGradient(0, 0, 0, h)
-    g.addColorStop(0, 'rgba(0,0,0,.55)')
-    g.addColorStop(0.45, 'rgba(0,0,0,.05)')
-    g.addColorStop(1, 'rgba(0,0,0,.8)')
-    ctx.fillStyle = g
-    ctx.fillRect(0, 0, w, h)
-    text(ctx, cfg.tag.toUpperCase(), w / 2, m + 24, { size: 24, weight: 700, color: '#ffd9c4', track: 8, align: 'center' })
-    const mapBox = { x: m, y: m + 60, w: w - m * 2, h: h * 0.46 }
-    drawMap(ctx, cfg, mapBox, { land: 'rgba(255,255,255,.03)', landStroke: 'rgba(255,255,255,.22)', grid: 'rgba(255,255,255,0)', line: '#ffe0cc', glow: 'rgba(255,140,60,.45)', dot: '#fff', label: '#fff' }, 0)
-    text(ctx, cfg.title.toUpperCase(), w / 2, h - m - (cfg.stats.length ? 250 : 120), { size: w * 0.13, weight: 800, color: '#fff', display: true, align: 'center', max: w - m * 2 })
-    drawStatsRow(ctx, cfg.stats, m, h - m - 90, w - m * 2, { label: 'rgba(255,255,255,.7)', value: '#fff', size: 52, align: 'center' })
-    if (cfg.brand) brandMark(ctx, w / 2, h - m + 34, '#fff', accent, 'center')
-  }
-
-  if (cfg.template === 'scenic') {
-    ctx.fillStyle = '#0d0e11'
-    ctx.fillRect(0, 0, w, h)
-    const ph = h * 0.5
-    drawPhotoOrScene(ctx, photo, { x: 0, y: 0, w, h: ph }, hue)
-    const g = ctx.createLinearGradient(0, ph * 0.4, 0, ph)
-    g.addColorStop(0, 'rgba(13,14,17,0)')
-    g.addColorStop(1, 'rgba(13,14,17,1)')
-    ctx.fillStyle = g
-    ctx.fillRect(0, ph * 0.4, w, ph * 0.6 + 1)
-    text(ctx, cfg.tag.toUpperCase(), m, m + 20, { size: 24, weight: 700, color: '#fff', track: 5 })
-    text(ctx, cfg.title.toUpperCase(), m, ph - 20, { size: w * 0.12, weight: 800, color: '#fff', display: true, max: w - m * 2 })
-    const bottom = h - m - (cfg.brand ? 50 : 0)
-    const mapBox = { x: m, y: ph + 30, w: w * 0.5 - m, h: bottom - ph - 30 }
-    drawMap(ctx, cfg, mapBox, { bg: '#14161a', land: '#1b1f26', landStroke: '#323a47', grid: 'rgba(255,255,255,.03)', line: accent, glow: 'rgba(255,90,31,.28)', dot: '#fff', label: '#fff' }, 24, 0.8)
-    const sx = w * 0.5 + 24
-    const rows = cfg.stats.slice(0, 4)
-    rows.forEach((s, i) => {
-      const y = ph + 70 + i * ((bottom - ph - 60) / Math.max(rows.length, 3))
-      text(ctx, s.label.toUpperCase(), sx, y, { size: 20, weight: 600, color: '#8b93a0', track: 3 })
-      text(ctx, s.value, sx, y + 52, { size: 56, weight: 800, color: '#fff', display: true, max: w - sx - m })
-    })
-    if (cfg.brand) brandMark(ctx, m, h - m + 6, '#f2f3f5', accent)
-  }
-
-  if (cfg.template === 'stats') {
-    const g = ctx.createLinearGradient(0, 0, w, h)
-    g.addColorStop(0, '#ff5a1f')
-    g.addColorStop(1, '#a82a05')
-    ctx.fillStyle = g
-    ctx.fillRect(0, 0, w, h)
-    text(ctx, cfg.tag.toUpperCase(), m, m + 20, { size: 24, weight: 700, color: 'rgba(255,255,255,.85)', track: 5 })
-    text(ctx, cfg.title.toUpperCase(), m, m + 20 + w * 0.1, { size: w * 0.09, weight: 800, color: '#fff', display: true, max: w - m * 2 })
-    const dist = cfg.stats.find((s) => /distance/i.test(s.label))
-    if (dist) {
-      text(ctx, dist.value.replace(/\s*km.*/, ''), m, m + 20 + w * 0.1 + w * 0.3, { size: w * 0.3, weight: 800, color: '#fff', display: true })
-      const dw = ctx.measureText(dist.value.replace(/\s*km.*/, '')).width
-      text(ctx, 'KM', m + dw + 14, m + 20 + w * 0.1 + w * 0.3, { size: w * 0.07, weight: 800, color: 'rgba(255,255,255,.8)', display: true })
-      if (/straight/i.test(dist.label)) text(ctx, 'STRAIGHT-LINE', m, m + 20 + w * 0.1 + w * 0.34, { size: 22, weight: 700, color: 'rgba(255,255,255,.8)', track: 4 })
-    }
-    const rest = cfg.stats.filter((s) => s !== dist)
-    const baseY = m + 20 + w * 0.1 + w * 0.4
-    const mapBox = { x: m, y: baseY + (rest.length ? 150 : 20), w: w - m * 2, h: h - baseY - (rest.length ? 150 : 20) - m - (cfg.brand ? 50 : 0) }
-    drawStatsRow(ctx, rest.slice(0, 3), m, baseY + 20, w - m * 2, { label: 'rgba(255,255,255,.75)', value: '#fff', size: 52 })
-    drawMap(ctx, cfg, mapBox, { bg: 'rgba(0,0,0,.28)', land: 'rgba(0,0,0,.25)', landStroke: 'rgba(255,255,255,.3)', grid: 'rgba(255,255,255,.05)', line: '#fff', glow: 'rgba(255,255,255,.25)', dot: '#fff', label: '#fff' }, 28)
-    if (cfg.brand) brandMark(ctx, m, h - m + 6, '#fff', '#111')
-    if (photo) { ctx.save(); ctx.beginPath(); ctx.arc(w - m - 70, mapBox.y + mapBox.h - 70, 60, 0, Math.PI * 2); ctx.clip(); drawPhotoOrScene(ctx, photo, { x: w - m - 130, y: mapBox.y + mapBox.h - 130, w: 120, h: 120 }); ctx.restore(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(w - m - 70, mapBox.y + mapBox.h - 70, 60, 0, Math.PI * 2); ctx.stroke() }
-  }
-  if (cfg.note) text(ctx, cfg.note, w - m, h - 24, { size: 17, weight: 500, color: cfg.template === 'minimal' ? '#7b7568' : 'rgba(255,255,255,.55)', align: 'right' })
-}
-
-/* ---------- page ---------- */
 export default function PosterPage() {
   const s = useStore()
+  const plans = useMySavedPlans()
   const [params] = useSearchParams()
-  const completed = s.rides.filter((r) => r.completed)
-  const initialRide = params.get('ride') && completed.find((r) => r.id === params.get('ride')) ? params.get('ride')! : ''
-  const [mode, setMode] = useState<'ride' | 'route'>(params.get('route') ? 'route' : 'ride')
-  const [rideId, setRideId] = useState(initialRide || completed[0]?.id || '')
-  const [fromId, setFromId] = useState(routeById(params.get('route') ?? '')?.from ?? 'pune')
-  const [toId, setToId] = useState(routeById(params.get('route') ?? '')?.to ?? 'lonavala')
-  const [template, setTemplate] = useState<Template>('dark')
-  const [format, setFormat] = useState<Format>('portrait')
+  const completed = useMemo(() => s.rides.filter((r) => r.completed).sort((a, b) => b.date.localeCompare(a.date)), [s.rides])
+  const months = useMemo(() => monthsWithRides(s.rides), [s.rides])
+
+  // What the poster is about. URL parameters come from "Make poster" buttons elsewhere in the app.
+  const [source, setSource] = useState<Source>(() => (params.get('plan') ? 'plan' : params.get('lib') || params.get('route') ? 'route' : params.get('month') ? 'month' : completed.length ? 'ride' : 'route'))
+  const [rideId, setRideId] = useState(() => (params.get('ride') && completed.some((r) => r.id === params.get('ride')) ? params.get('ride')! : completed.find((r) => r.routeId)?.id ?? completed[0]?.id ?? ''))
+  const [planId, setPlanId] = useState(() => params.get('plan') ?? plans[0]?.id ?? '')
+  const [routeKey, setRouteKey] = useState(() => (params.get('lib') ? `lib:${params.get('lib')}` : params.get('route') ? `cur:${params.get('route')}` : `lib:${libraryRoutes()[0].id}`))
+  const [routeQuery, setRouteQuery] = useState('')
+  const [monthKey, setMonthKey] = useState(() => params.get('month') ?? (months[0] ? `${months[0][0]}-${String(months[0][1]).padStart(2, '0')}` : ''))
+
+  const [prefs, setPrefsState] = useState<Prefs>(loadPrefs)
+  const setPrefs = (p: Partial<Prefs>) => setPrefsState((cur) => {
+    const next = { ...cur, ...p }
+    try { localStorage.setItem(PREFS_KEY, JSON.stringify(next)) } catch { /* private mode: the choice just isn't remembered */ }
+    return next
+  })
   const [title, setTitle] = useState('')
-  const [show, setShow] = useState({ distance: true, date: true, duration: true, bike: true, verify: true })
-  const [brand, setBrand] = useState(true)
-  const [photo, setPhoto] = useState<HTMLImageElement | null>(null)
+  const [caption, setCaption] = useState('')
+  const [photos, setPhotos] = useState<StudioPhoto[]>([])
+  const [preparing, setPreparing] = useState(false)
   const [err, setErr] = useState('')
+  const [busy, setBusy] = useState<'share' | 'save' | 'post' | null>(null)
+  const [postBlob, setPostBlob] = useState<Blob | null>(null)
+  const [shapes, setShapes] = useState<LegShapes | null>(null)
+  const [fontsReady, setFontsReady] = useState(false)
+  const [thumbs, setThumbs] = useState<Partial<Record<DesignId, string>>>({})
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const fileRef = useRef<HTMLInputElement>(null)
+  const photoUrls = useRef<string[]>([])
+  photoUrls.current = photos.map((p) => p.url)
+  useEffect(() => () => photoUrls.current.forEach((u) => URL.revokeObjectURL(u)), [])
+  useEffect(() => { void loadLegShapes().then(setShapes); void loadPosterFonts().finally(() => setFontsReady(true)) }, [])
 
   const ride = completed.find((r) => r.id === rideId)
-  const cfg: Cfg | null = useMemo(() => {
-    if (mode === 'ride') {
-      if (!ride) return null
-      const route = ride.routeId ? routeById(ride.routeId) : undefined
-      if (!route) return null
-      const ids = [route.from, ...route.via, route.to]
-      const stats: Cfg['stats'] = []
-      if (show.distance) stats.push({ label: 'Distance', value: `${ride.km} km` })
-      if (show.date) stats.push({ label: 'Date', value: new Date(ride.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) })
-      if (show.duration && ride.hours) stats.push({ label: 'Duration', value: fmtHours(ride.hours) })
-      const bn = bikeName(ride.bikeId)
-      if (show.bike && bn) stats.push({ label: 'Motorcycle', value: bn.replace(/^(Royal Enfield|Triumph|KTM|Honda|Bajaj|Yamaha|Suzuki|Hero) /, '') })
-      return {
-        template, format, brand,
-        title: title.trim() || ride.title,
-        tag: 'Completed ride',
-        hue: destById(route.to)!.hue,
-        points: ids.map((id) => destById(id)!).map((d) => ({ name: d.name, lat: d.lat, lon: d.lon })),
-        stats,
-        note: show.verify ? (ride.verification === 'manual' ? 'Self-reported ride' : ride.verification === 'gps' ? 'GPS recorded' : ride.verification === 'destination' ? 'Destination verified' : 'Reviewed') : undefined,
-      }
-    }
-    const a = destById(fromId)!, b = destById(toId)!
-    if (a.id === b.id) return null
-    const route = routes.find((r) => r.from === a.id && r.to === b.id)
-    const straight = haversine(a.lat, a.lon, b.lat, b.lon)
-    const stats: Cfg['stats'] = []
-    if (show.distance) stats.push(route ? { label: 'Route distance', value: `${route.km} km` } : { label: 'Straight-line distance', value: `${Math.round(straight)} km` })
-    if (show.duration && route) stats.push({ label: 'Est. time', value: `~${fmtHours(route.hours)}` })
-    return {
-      template, format, brand,
-      title: title.trim() || `${a.name} to ${b.name}`,
-      hue: b.hue,
-      tag: 'Planned route', // manual routes are never presented as completed rides
-      points: (route ? [route.from, ...route.via, route.to].map((id) => destById(id)!) : [a, b]).map((d) => ({ name: d.name, lat: d.lat, lon: d.lon })),
-      stats,
-      note: route ? undefined : 'No curated route — straight-line distance',
-    }
-  }, [mode, ride, fromId, toId, template, format, title, show, brand])
+  const data: PosterData | null = useMemo(() => {
+    if (source === 'ride') return ride ? fromRide(ride, shapes) : null
+    if (source === 'plan') { const p = plans.find((x) => x.id === planId); return p ? fromSavedPlan(p, shapes) : null }
+    if (source === 'month') { const [y, m] = monthKey.split('-').map(Number); return y && m ? fromMonth(s.rides, y, m, shapes) : null }
+    const [kind, id] = routeKey.split(':')
+    if (kind === 'cur') { const r = routeById(id); return r ? fromCuratedRoute(r, shapes) : null }
+    const r = libraryRouteById(id)
+    return r ? fromLibraryRoute(r, shapes) : null
+  }, [source, ride, plans, planId, monthKey, routeKey, s.rides, shapes])
 
+  // The rider's bike for the "My bike" design: the ride's bike from their garage, else the bike they own.
+  const bike = useMemo(() => {
+    const g = s.garage.find((x) => x.bikeId === ride?.bikeId) ?? s.garage.find((x) => x.status === 'owned')
+    if (!g) return undefined
+    const model = [bikeName(g.bikeId), g.year].filter(Boolean).join(' · ')
+    return { title: g.nickname || bikeName(g.bikeId) || 'My motorcycle', model: g.nickname ? model : g.year ? String(g.year) : undefined }
+  }, [s.garage, ride?.bikeId])
+
+  const siteUrl = isNative() ? String(import.meta.env.VITE_SITE_URL ?? '').replace(/\/$/, '') : location.origin
+  const qrUrl = data?.path && siteUrl ? `${siteUrl}${data.path}` : undefined
+  const options = (design: DesignId): PosterOptions => ({
+    design, palette: withAccent(paletteById(prefs.palette), prefs.accent || undefined), format: prefs.format,
+    title, caption, show: prefs.show, username: s.session ?? undefined, qrUrl, bike,
+  })
+  const images: PosterImage[] = photos
+
+  // Main preview (1080 px wide; Save/Share render at full export size).
   useEffect(() => {
-    if (!cfg || !canvasRef.current) return
-    let live = true
-    Promise.all([document.fonts.load('800 80px "Barlow Condensed"'), document.fonts.load('700 30px "Inter"')]).catch(() => {}).finally(() => {
-      if (live && canvasRef.current) render(canvasRef.current, cfg, photo)
-    })
-    return () => { live = false }
-  }, [cfg, photo])
+    if (!fontsReady || !data || !canvasRef.current) return
+    const id = requestAnimationFrame(() => canvasRef.current && renderPoster(canvasRef.current, data, options(prefs.design), images, 1080))
+    return () => cancelAnimationFrame(id)
+  }) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const onPhoto = (f?: File) => {
-    if (!f) return
-    if (!/^image\/(jpeg|png|webp)$/.test(f.type)) return setErr('Use a JPEG, PNG or WebP photo.')
-    if (f.size > 10 * 1024 * 1024) return setErr('Photo is larger than 10 MB.')
+  // Live thumbnails of every design with the rider's data, colours and photos (debounced while typing).
+  const thumbKey = JSON.stringify([data?.title, data?.distance, data?.lines.length, data?.source, prefs.palette, prefs.accent, prefs.format, prefs.show, title, caption, photos.map((p) => p.id), fontsReady, Boolean(shapes)])
+  useEffect(() => {
+    if (!fontsReady || !data) return
+    const t = setTimeout(() => {
+      const c = document.createElement('canvas')
+      const next: Partial<Record<DesignId, string>> = {}
+      for (const d of DESIGN_LIST) { renderPoster(c, data, options(d.id), images, 240); next[d.id] = c.toDataURL('image/jpeg', 0.82) }
+      setThumbs(next)
+    }, 250)
+    return () => clearTimeout(t)
+  }, [thumbKey]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function addPhotos(blobs: Blob[]) {
     setErr('')
-    const img = new Image()
-    img.onload = () => setPhoto(img)
-    img.src = URL.createObjectURL(f)
+    setPreparing(true)
+    try {
+      const room = MAX_PHOTOS - photos.length
+      const ready: StudioPhoto[] = []
+      for (const b of blobs.slice(0, room)) {
+        const jpeg = await prepareImage(b) // upright, resized, location data removed
+        const url = URL.createObjectURL(jpeg)
+        const img = await loadImage(url)
+        ready.push({ id: crypto.randomUUID(), url, img, w: img.naturalWidth, h: img.naturalHeight })
+      }
+      if (blobs.length > room) setErr(`A poster can use up to ${MAX_PHOTOS} photos.`)
+      setPhotos((cur) => [...cur, ...ready].slice(0, MAX_PHOTOS))
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Couldn’t use that photo.')
+    } finally {
+      setPreparing(false)
+    }
   }
+  async function addFromProfile(src: string) {
+    try {
+      const res = await fetch(src)
+      if (!res.ok) throw new Error()
+      await addPhotos([await res.blob()])
+    } catch {
+      setErr('That photo’s link has expired. Reload the page and try again.')
+    }
+  }
+  const removePhoto = (id: string) => setPhotos((cur) => cur.filter((p) => { if (p.id === id) URL.revokeObjectURL(p.url); return p.id !== id }))
+  const makeMain = (id: string) => setPhotos((cur) => [...cur.filter((p) => p.id === id), ...cur.filter((p) => p.id !== id)])
+  const myPhotos = useMemo(() => [
+    ...s.garage.flatMap((g) => (g.photos ?? []).filter((p) => p.src).map((p) => ({ key: p.path, src: p.src!, label: `${g.nickname || bikeName(g.bikeId) || 'Bike'} photo` }))),
+    ...s.profile.photos.filter((p) => p.src).map((p) => ({ key: p.id, src: p.src, label: p.caption || 'Ride photo' })),
+  ].slice(0, 12), [s.garage, s.profile.photos])
 
-  const download = () => {
-    canvasRef.current?.toBlob((b) => {
-      if (!b) return
-      const a = document.createElement('a')
-      a.href = URL.createObjectURL(b)
-      a.download = `bikerspot-${(cfg?.title ?? 'route').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${format}.png`
-      a.click()
-      URL.revokeObjectURL(a.href)
-      s.say('Poster exported')
-    }, 'image/png')
+  async function exportBlob() {
+    if (!data) throw new Error('Choose what the poster is about first.')
+    const c = document.createElement('canvas')
+    renderPoster(c, data, options(prefs.design), images)
+    return canvasToBlob(c)
   }
+  const fileName = posterFileName(title.trim() || data?.title || 'poster', prefs.format)
+  async function run(kind: 'share' | 'save' | 'post', fn: () => Promise<void>) {
+    setBusy(kind)
+    setErr('')
+    try { await fn() } catch (e) { setErr(e instanceof Error ? e.message : 'Something went wrong. Try again.') } finally { setBusy(null) }
+  }
+  const share = () => run('share', async () => { if (await sharePoster(await exportBlob(), fileName, title.trim() || data?.title || 'BikerSpot poster')) s.say('Poster shared') })
+  const save = () => run('save', async () => { downloadPoster(await exportBlob(), fileName); s.say('Poster saved') })
+  const post = () => run('post', async () => { setPostBlob(await exportBlob()) })
+  const shareable = canShareFiles()
+
+  const libMatches = useMemo(() => {
+    const q = routeQuery.trim().toLowerCase()
+    const list = libraryRoutes().filter((r) => !q || r.name.toLowerCase().includes(q) || r.id.toLowerCase().includes(q))
+    return list.slice(0, 80)
+  }, [routeQuery])
+  const curMatches = routes.filter((r) => !routeQuery.trim() || r.name.toLowerCase().includes(routeQuery.trim().toLowerCase()))
+  const showAvailable = (k: ShowKey) => {
+    if (!data) return false
+    if (k === 'date') return Boolean(data.date)
+    if (k === 'bike') return Boolean(data.bike)
+    if (k === 'verification') return Boolean(data.verification)
+    if (k === 'username') return Boolean(s.session)
+    if (k === 'qr') return Boolean(qrUrl)
+    if (k === 'time') return Boolean(data.time)
+    if (k === 'stops') return data.source !== 'month'
+    return true
+  }
+  const others = DESIGN_LIST.filter((d) => d.id !== prefs.design).slice(0, 3)
+  const empty = source === 'ride'
+    ? completed.length ? 'This ride has no linked route, so there is no map to draw. Pick a ride logged on a route, or choose another source.' : 'Log a completed ride first, or make a poster from a planned route or the route library.'
+    : source === 'plan' ? 'Save a plan in the AI Ride Planner first, then come back here.'
+      : source === 'month' ? 'No completed rides logged yet.' : 'Choose a route.'
 
   return (
     <div>
-      <PageHeader title="Poster studio" sub="Turn a completed ride or a planned route into a shareable graphic." />
-      <div className="grid gap-5 lg:grid-cols-[340px_1fr]">
-        <div className="card space-y-4 p-4 lg:sticky lg:top-20 lg:self-start">
-          <div className="grid grid-cols-2 gap-1 rounded-xl bg-surface-2 p-1" role="group" aria-label="Input mode">
-            {(['ride', 'route'] as const).map((m) => <button key={m} className={`btn !rounded-lg !py-2 ${mode === m ? 'btn-primary' : ''}`} onClick={() => setMode(m)} aria-pressed={mode === m}>{m === 'ride' ? 'Completed ride' : 'Manual route'}</button>)}
-          </div>
-          {mode === 'ride' ? (
-            <Field label="Ride">
-              <select className="input" value={rideId} onChange={(e) => setRideId(e.target.value)}>
-                {completed.length === 0 && <option value="">No completed rides yet</option>}
-                {completed.map((r) => <option key={r.id} value={r.id}>{r.title} · {r.km} km</option>)}
-              </select>
-            </Field>
-          ) : (
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Start"><select className="input" value={fromId} onChange={(e) => setFromId(e.target.value)}>{destinations.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></Field>
-              <Field label="Destination"><select className="input" value={toId} onChange={(e) => setToId(e.target.value)}>{destinations.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></Field>
+      <PageHeader title="Poster studio" sub="Turn a ride, a planned route or your month into a shareable poster." />
+      <div className="grid gap-5 lg:grid-cols-[380px_minmax(0,1fr)]">
+        <div className="card order-2 space-y-5 p-4 lg:order-1 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:self-start lg:overflow-y-auto">
+          <section aria-label="Make a poster from">
+            <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-mute">Make a poster from</div>
+            <div className="grid grid-cols-4 gap-1 rounded-xl bg-surface-2 p-1" role="group" aria-label="Poster source">
+              {SOURCES.map((x) => <button key={x.id} className={`btn !rounded-lg !px-1 !py-2 text-xs leading-tight ${source === x.id ? 'btn-primary' : ''}`} onClick={() => setSource(x.id)} aria-pressed={source === x.id} title={x.title}>{x.label}</button>)}
             </div>
-          )}
-          <Field label="Custom title"><input className="input" value={title} placeholder={cfg?.title ?? ''} maxLength={40} onChange={(e) => setTitle(e.target.value)} /></Field>
-          <Field label="Template">
-            <div className="grid grid-cols-1 gap-1.5">{TEMPLATES.map((t) => <button key={t.id} className="chip !justify-start !rounded-xl !py-2" aria-pressed={template === t.id} onClick={() => setTemplate(t.id)}>{t.label}</button>)}</div>
-          </Field>
-          <Field label="Format">
-            <div className="grid grid-cols-3 gap-1.5">{(['square', 'portrait', 'story'] as const).map((f) => <button key={f} className="chip !flex-col !gap-0 !rounded-xl !py-2 capitalize" aria-pressed={format === f} onClick={() => setFormat(f)}>{f}<span className="text-[10px] opacity-70">{SIZES[f].join('×')}</span></button>)}</div>
-          </Field>
-          <div className="space-y-1.5 text-sm">
-            <div className="text-xs font-semibold text-mute">Show</div>
-            {([['distance', 'Distance'], ['date', 'Date'], ['duration', 'Duration'], ['bike', 'Motorcycle'], ['verify', 'Verification note']] as const).map(([k, label]) => (
-              <label key={k} className="flex items-center gap-2"><input type="checkbox" className="accent-[#ff5a1f]" checked={show[k]} onChange={(e) => setShow({ ...show, [k]: e.target.checked })} disabled={mode === 'route' && (k === 'date' || k === 'bike' || k === 'verify')} /> {label}</label>
-            ))}
-            <label className="flex items-center gap-2"><input type="checkbox" className="accent-[#ff5a1f]" checked={brand} onChange={(e) => setBrand(e.target.checked)} /> BikerSpot branding</label>
-          </div>
-          <div>
-            <div className="mb-1.5 text-xs font-semibold text-mute">Rider photo (optional)</div>
-            {photo ? (
-              <button className="btn btn-ghost w-full" onClick={() => setPhoto(null)}><X size={14} /> Remove photo</button>
-            ) : (
-              <button className="btn btn-ghost w-full" onClick={() => fileRef.current?.click()}><ImagePlus size={15} /> Add photo</button>
+            <div className="mt-2.5">
+              {source === 'ride' && (
+                <select className="input" aria-label="Ride" value={rideId} onChange={(e) => setRideId(e.target.value)}>
+                  {completed.length === 0 && <option value="">No completed rides yet</option>}
+                  {completed.map((r) => <option key={r.id} value={r.id}>{r.title} · {r.km} km{r.routeId ? '' : ' (no route)'}</option>)}
+                </select>
+              )}
+              {source === 'plan' && (
+                <select className="input" aria-label="Saved plan" value={planId} onChange={(e) => setPlanId(e.target.value)}>
+                  {plans.length === 0 && <option value="">No saved plans yet</option>}
+                  {plans.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </select>
+              )}
+              {source === 'route' && (
+                <div className="space-y-2">
+                  <input className="input" type="search" placeholder="Search 1,000 routes (e.g. Lonavala)" aria-label="Search routes" value={routeQuery} onChange={(e) => setRouteQuery(e.target.value)} />
+                  <select className="input" aria-label="Route" value={routeKey} onChange={(e) => setRouteKey(e.target.value)}>
+                    {!libMatches.some((r) => `lib:${r.id}` === routeKey) && !curMatches.some((r) => `cur:${r.id}` === routeKey) && <option value={routeKey}>Current route</option>}
+                    <optgroup label="Route library (road distances)">{libMatches.map((r) => <option key={r.id} value={`lib:${r.id}`}>{r.name} · {Math.round(r.km)} km</option>)}</optgroup>
+                    {curMatches.length > 0 && <optgroup label="Sample routes (estimates)">{curMatches.map((r) => <option key={r.id} value={`cur:${r.id}`}>{r.name} · ≈{r.km} km</option>)}</optgroup>}
+                  </select>
+                </div>
+              )}
+              {source === 'month' && (
+                <select className="input" aria-label="Month" value={monthKey} onChange={(e) => setMonthKey(e.target.value)}>
+                  {months.length === 0 && <option value="">No completed rides yet</option>}
+                  {months.map(([y, m]) => { const k = `${y}-${String(m).padStart(2, '0')}`; return <option key={k} value={k}>{fmtMonth(y, m)}</option> })}
+                </select>
+              )}
+            </div>
+          </section>
+
+          <section aria-label="Design">
+            <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-mute">Design <span className="normal-case tracking-normal">· {DESIGN_LIST.length} looks</span></div>
+            <div className="grid grid-cols-4 gap-2">
+              {DESIGN_LIST.map((d) => (
+                <button key={d.id} onClick={() => setPrefs({ design: d.id })} aria-pressed={prefs.design === d.id} aria-label={`${d.name} design`}
+                  className={`relative aspect-[4/5] overflow-hidden rounded-lg border-2 bg-surface-2 ${prefs.design === d.id ? 'border-accent ring-2 ring-accent/30' : 'border-transparent'}`}>
+                  {thumbs[d.id] ? <img src={thumbs[d.id]} alt="" className="h-full w-full object-cover" /> : <span className="skeleton block h-full w-full" />}
+                  <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent px-1 pb-1 pt-4 text-left text-[10px] font-bold leading-tight text-white">{d.name}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+
+          <section aria-label="Colour theme">
+            <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-mute">Colour theme</div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              {PALETTES.map((p) => (
+                <button key={p.id} onClick={() => setPrefs({ palette: p.id, accent: '' })} aria-pressed={prefs.palette === p.id && !prefs.accent} aria-label={p.name} title={p.name}
+                  className={`h-9 w-9 rounded-full border-[3px] border-surface shadow-[0_0_0_1px_var(--color-line)] ${prefs.palette === p.id && !prefs.accent ? '!shadow-[0_0_0_3px_var(--color-accent)]' : ''}`}
+                  style={{ background: `linear-gradient(135deg, ${p.bg} 55%, ${p.line} 55%)` }} />
+              ))}
+              <label className={`relative grid h-9 w-9 cursor-pointer place-items-center rounded-full border-[3px] border-surface ${prefs.accent ? 'shadow-[0_0_0_3px_var(--color-accent)]' : 'shadow-[0_0_0_1px_var(--color-line)]'}`} title="Custom accent colour"
+                style={{ background: prefs.accent || 'conic-gradient(#f43f5e, #f59e0b, #84cc16, #06b6d4, #6366f1, #d946ef, #f43f5e)' }}>
+                <PaletteIcon size={14} className="text-white drop-shadow" />
+                <input type="color" className="absolute inset-0 cursor-pointer opacity-0" aria-label="Custom accent colour" value={prefs.accent || '#c08a52'} onChange={(e) => setPrefs({ accent: e.target.value })} />
+              </label>
+            </div>
+          </section>
+
+          <section aria-label="Photos">
+            <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-mute">Photos <span className="normal-case tracking-normal">· up to {MAX_PHOTOS}{PHOTO_DESIGNS.includes(prefs.design) ? '' : ' (used by photo designs)'}</span></div>
+            {photos.length > 0 && (
+              <ul className="mb-2 flex gap-2" aria-label="Poster photos">
+                {photos.map((p, i) => (
+                  <li key={p.id} className="relative">
+                    <button onClick={() => makeMain(p.id)} aria-label={i === 0 ? 'Main photo' : `Make photo ${i + 1} the main photo`} className={`block h-16 w-16 overflow-hidden rounded-lg border-2 ${i === 0 ? 'border-accent' : 'border-line'}`}>
+                      <img src={p.url} alt="" className="h-full w-full object-cover" />
+                    </button>
+                    {i === 0 && <span className="absolute bottom-1 left-1 rounded bg-accent px-1 text-[9px] font-bold text-white"><Star size={8} className="-mt-px inline" /> Main</span>}
+                    <button onClick={() => removePhoto(p.id)} aria-label={`Remove photo ${i + 1}`} className="absolute -right-1.5 -top-1.5 grid h-6 w-6 place-items-center rounded-full bg-ink text-bg shadow"><X size={13} /></button>
+                  </li>
+                ))}
+                {preparing && <li className="grid h-16 w-16 place-items-center rounded-lg border border-dashed border-line" role="status" aria-label="Preparing photo"><Loader2 size={16} className="animate-spin text-mute" /></li>}
+              </ul>
             )}
-            <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => { onPhoto(e.target.files?.[0]); e.target.value = '' }} />
-            {err && <div role="alert" className="mt-1 text-xs text-bad">{err}</div>}
-          </div>
-          <button className="btn btn-primary w-full !py-3" onClick={download} disabled={!cfg}><Download size={16} /> Download PNG</button>
+            <div className="flex flex-wrap gap-2">
+              <PhotoButtons max={MAX_PHOTOS - photos.length} disabled={preparing} onPicked={(b) => void addPhotos(b)} onError={setErr} cameraLabel="Camera" galleryLabel="Gallery" />
+            </div>
+            {myPhotos.length > 0 && photos.length < MAX_PHOTOS && (
+              <div className="mt-2.5">
+                <div className="mb-1.5 text-xs text-mute">From your garage and ride photos</div>
+                <div className="flex gap-2 overflow-x-auto pb-1">
+                  {myPhotos.map((p) => (
+                    <button key={p.key} onClick={() => void addFromProfile(p.src)} disabled={preparing} aria-label={`Add ${p.label}`} className="h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-line">
+                      <img src={p.src} alt="" className="h-full w-full object-cover" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            <p className="mt-1.5 text-xs text-mute">Photos stay on your device; location and camera details are removed.</p>
+          </section>
+
+          <section aria-label="Text" className="space-y-2">
+            <Field label="Title"><input className="input" value={title} maxLength={48} placeholder={data?.title ?? ''} onChange={(e) => setTitle(e.target.value)} /></Field>
+            <Field label="Tagline (optional)"><input className="input" value={caption} maxLength={40} placeholder="e.g. Into the clouds" onChange={(e) => setCaption(e.target.value)} /></Field>
+          </section>
+
+          <section aria-label="Show">
+            <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-mute">Show</div>
+            <div className="flex flex-wrap gap-1.5">
+              {SHOW.map((x) => {
+                const ok = showAvailable(x.id)
+                return <button key={x.id} className="chip disabled:cursor-not-allowed disabled:opacity-40" aria-pressed={ok && prefs.show[x.id]} disabled={!ok} title={!ok && x.id === 'qr' ? 'Needs a route with a public link' : undefined} onClick={() => setPrefs({ show: { ...prefs.show, [x.id]: !prefs.show[x.id] } })}>{x.label}</button>
+              })}
+            </div>
+          </section>
+
+          <section aria-label="Size">
+            <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-mute">Size</div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {FORMATS.map((f) => <button key={f.id} className="chip !flex-col !items-start !gap-0 !rounded-xl !py-2" aria-pressed={prefs.format === f.id} onClick={() => setPrefs({ format: f.id })}>{f.label}<span className="text-[10px] opacity-70">{f.hint}</span></button>)}
+            </div>
+          </section>
+
+          <section aria-label="Share">
+            <div className="grid grid-cols-3 gap-2">
+              {shareable && <button className="btn btn-primary !px-2" onClick={() => void share()} disabled={!data || busy !== null}>{busy === 'share' ? <Loader2 size={15} className="animate-spin" /> : <Share2 size={15} />} Share</button>}
+              {!isNative() && <button className={`btn !px-2 ${shareable ? 'btn-ghost' : 'btn-primary'}`} onClick={() => void save()} disabled={!data || busy !== null}>{busy === 'save' ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />} Save</button>}
+              <button className="btn btn-ghost !px-2 text-sm leading-tight" onClick={() => void post()} disabled={!data || busy !== null || !s.session}>{busy === 'post' ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />} Post</button>
+            </div>
+            {isNative() && <p className="mt-1.5 text-xs text-mute">Share opens your phone’s share sheet, where you can also save the image.</p>}
+            {err && <p role="alert" className="mt-2 text-sm text-bad">{err}</p>}
+          </section>
         </div>
 
-        <div>
-          {!cfg ? (
-            <div className="card grid place-items-center p-12 text-center text-sm text-mute">
-              {mode === 'ride' ? (completed.length ? 'This ride has no linked route yet, so there is no map to draw. Pick a ride that used a curated route.' : 'Log a completed ride first, or switch to Manual route.') : 'Choose two different places.'}
-            </div>
+        <div className="order-1 min-w-0 lg:order-2">
+          {!data ? (
+            <div className="card grid place-items-center p-12 text-center text-sm text-mute">{empty}</div>
           ) : (
-            <div className="card grid place-items-center p-4 sm:p-6">
-              <canvas ref={canvasRef} className="max-h-[78vh] w-auto max-w-full rounded-xl shadow-2xl" style={{ aspectRatio: `${SIZES[format][0]} / ${SIZES[format][1]}` }} aria-label="Poster preview" />
+            <div className="card p-4 sm:p-6">
+              <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_200px]">
+                <div className="grid place-items-center">
+                  <canvas ref={canvasRef} className="h-auto max-h-[78vh] w-auto max-w-full rounded-xl shadow-2xl" aria-label={`Poster preview: ${title.trim() || data.title}`} />
+                </div>
+                <div className="hidden xl:block">
+                  <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-mute">Same poster, other looks</div>
+                  <div className="space-y-2.5">
+                    {others.map((d) => (
+                      <button key={d.id} onClick={() => setPrefs({ design: d.id })} className="block w-full overflow-hidden rounded-lg border border-line" aria-label={`Switch to ${d.name}`}>
+                        {thumbs[d.id] ? <img src={thumbs[d.id]} alt="" className="w-full" /> : <span className="skeleton block aspect-[4/5] w-full" />}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
             </div>
           )}
-          <p className="mt-3 flex items-start gap-2 text-xs text-mute"><Info size={14} className="mt-0.5 shrink-0" /> Missing data is omitted, not invented. Manual routes are labelled “Planned route” and never shown as completed or verified. Map is schematic in this prototype.</p>
+          <p className="mt-3 flex items-start gap-2 text-xs text-mute"><Info size={14} className="mt-0.5 shrink-0" /> Real road lines where the road has been checked; dotted lines are straight-line legs. Times are engine time with no traffic, sample routes are estimates, ≈ marks approximate pins, and hand-logged rides stay “Manual · unverified”. Missing data is left out, never invented. Contour patterns are decoration, not terrain.</p>
         </div>
       </div>
+      {postBlob && (
+        <Modal title="Post to Community" onClose={() => setPostBlob(null)}>
+          <Composer onDone={() => { setPostBlob(null); s.say('Poster posted') }} initialPhotos={[postBlob]} initialKind={data?.source === 'ride' || data?.source === 'month' ? 'ride' : 'text'}
+            initialText={data ? [title.trim() || data.title, data.distance].filter(Boolean).join(' · ') : ''} />
+        </Modal>
+      )}
     </div>
   )
-}
-
-function haversine(lat1: number, lon1: number, lat2: number, lon2: number) {
-  const R = 6371
-  const toR = (d: number) => (d * Math.PI) / 180
-  const a = Math.sin(toR(lat2 - lat1) / 2) ** 2 + Math.cos(toR(lat1)) * Math.cos(toR(lat2)) * Math.sin(toR(lon2 - lon1) / 2) ** 2
-  return 2 * R * Math.asin(Math.sqrt(a))
 }

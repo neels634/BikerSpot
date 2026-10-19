@@ -5,7 +5,7 @@
 //   /explore/routes/r/:routeId      one route: map, timed itinerary, alternatives, open in planner
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowRight, Clock, Flag, Fuel, Info, MapPin, Mountain, Moon, Route as RouteIcon, Search, Share2, Sparkles, TriangleAlert, Utensils } from 'lucide-react'
+import { ArrowRight, Clock, Flag, Fuel, Image as ImageIcon, Info, MapPin, Mountain, Moon, Route as RouteIcon, Search, Share2, Sparkles, TriangleAlert, Utensils } from 'lucide-react'
 import { Empty } from '../../components/ui.tsx'
 import { destById } from '../../data/destinations.ts'
 import { PLACE_META } from '../../data/library/places.ts'
@@ -318,6 +318,7 @@ export function LibraryRouteDetailPage() {
           <div className="mt-4 flex flex-wrap gap-2">
             <button className="btn btn-primary" onClick={() => nav(`/explore?route=${route.id}`)}><Sparkles size={15} /> Open in AI Ride Planner</button>
             <button className="btn btn-ghost" onClick={() => { navigator.clipboard?.writeText(location.href).then(() => s.say('Route link copied'), () => s.say('Couldn’t copy — copy the address bar instead')) }}><Share2 size={15} /> Share</button>
+            <Link className="btn btn-ghost" to={`/poster?lib=${route.id}`}><ImageIcon size={15} /> Make poster</Link>
           </div>
           <p className="mt-2 text-[11px] text-mute">Open in the planner to edit stops, save, share or post this ride.</p>
         </div>
