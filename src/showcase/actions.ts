@@ -19,9 +19,9 @@ const run = async (fn: (userId: string) => Promise<void>, ok?: string): Promise<
 }
 const myRideIds = () => st().rides.map((r) => r.id).filter(isUuid)
 
-/** `photo` is an already prepared JPEG (see media/image.ts), so the form can preview exactly what is uploaded. */
-export const addBike = (g: Omit<GarageEntry, 'id'>, photo?: Blob) =>
-  run(async () => { const saved = await api.addBike(g, photo); st().setShowcase({ garage: [...st().garage, saved] }) }, 'Added to garage')
+/** `photos` are already prepared JPEGs (see media/image.ts), so the form can preview exactly what is uploaded. */
+export const addBike = (g: Omit<GarageEntry, 'id'>, photos: Blob[] = []) =>
+  run(async () => { const saved = await api.addBike(g, photos); st().setShowcase({ garage: [...st().garage, saved] }) }, 'Added to garage')
 
 export const removeBike = (id: string) =>
   run(async () => {
@@ -30,14 +30,22 @@ export const removeBike = (id: string) =>
     st().setShowcase({ garage: st().garage.filter((g) => g.id !== id) })
   }, 'Removed from garage')
 
-/** Takes any picked image (camera or gallery), prepares it, and saves it as the bike's photo; null removes it. */
-export const setBikePhoto = (id: string, picked: Blob | null) =>
+/** Saves a bike photo change made through `fn` and puts the updated bike in the store. */
+const changeBike = (id: string, fn: (bike: GarageEntry) => Promise<GarageEntry>, ok: string) =>
   run(async () => {
     const bike = st().garage.find((g) => g.id === id)
     if (!bike) throw new Error('That bike is no longer in your garage.')
-    const saved = await api.setBikePhoto(bike, picked ? await toJpeg(picked) : null)
+    const saved = await fn(bike)
     st().setShowcase({ garage: st().garage.map((g) => (g.id === id ? saved : g)) })
-  }, picked ? 'Bike photo saved' : 'Bike photo removed')
+  }, ok)
+
+/** Takes any picked images (camera or gallery), prepares them and adds them to the bike. */
+export const addBikePhotos = (id: string, picked: Blob[]) =>
+  changeBike(id, async (bike) => api.addBikePhotos(bike, await Promise.all(picked.map((b) => toJpeg(b)))), picked.length === 1 ? 'Photo added' : `${picked.length} photos added`)
+
+export const removeBikePhoto = (id: string, path: string) => changeBike(id, (bike) => api.removeBikePhoto(bike, path), 'Photo deleted')
+
+export const makeBikeCover = (id: string, path: string) => changeBike(id, (bike) => api.makeBikeCover(bike, path), 'Cover photo changed')
 
 export const saveHighlight = (h: Highlight) =>
   run(async (userId) => {

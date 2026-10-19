@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronRight, Flag, Heart, Loader2, Lock, MessageCircle, MessagesSquare, MoreHorizontal, RefreshCw, Route as RouteIcon, Share2, Trash2, Users } from 'lucide-react'
-import { Avatar, Hero, Modal, compact, fmtHours, timeAgo } from '../components/ui'
+import { Avatar, Hero, compact, fmtHours, timeAgo } from '../components/ui'
+import { PhotoViewer } from '../media/PhotoViewer'
 import { BrandBadge } from '../components/Scene'
 import { destPhoto } from '../data/photos'
 import { destById, routeById } from '../data/destinations'
@@ -268,17 +269,7 @@ function PostPhotos({ urls, author }: { urls: string[]; author: string }) {
           </button>
         ))}
       </div>
-      {open !== null && (
-        <Modal title={`Photo ${open + 1} of ${n}`} onClose={() => setOpen(null)} wide>
-          <img src={urls[open]} alt={`Photo ${open + 1} posted by ${author}`} className="max-h-[70vh] w-full rounded-lg bg-surface-2 object-contain" />
-          {n > 1 && (
-            <div className="mt-3 flex justify-between">
-              <button className="btn btn-ghost" disabled={open === 0} onClick={() => setOpen(open - 1)}>Previous</button>
-              <button className="btn btn-ghost" disabled={open === n - 1} onClick={() => setOpen(open + 1)}>Next</button>
-            </div>
-          )}
-        </Modal>
-      )}
+      {open !== null && <PhotoViewer urls={urls} index={open} onIndex={setOpen} onClose={() => setOpen(null)} alt={(i) => `Photo ${i + 1} posted by ${author}`} />}
     </>
   )
 }

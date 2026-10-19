@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { Bike as BikeIcon, Camera, Loader2, Castle, Compass, Eye, Flag, Flame, Gauge, ImageIcon, Link2, Lock, MapPin, Mountain, Pencil, Plus, Route as RouteIcon, Trash2, Users, Waves, Wrench, Zap } from 'lucide-react'
+import { Bike as BikeIcon, Camera, Loader2, Castle, Compass, Eye, Flag, Flame, Gauge, ImageIcon, Link2, Lock, MapPin, Mountain, Pencil, Plus, Route as RouteIcon, Star, Trash2, Users, Waves, Wrench, X, Zap } from 'lucide-react'
 import { BikeCard, RouteCard } from '../components/cards'
 import { BikeArt, Scene } from '../components/Scene'
 import { Avatar, Empty, Field, Hero, Modal, Stat, Tabs, VerificationTag, fmtDate, fmtHours } from '../components/ui'
@@ -11,7 +11,9 @@ import type { Achievement, Ride } from '../data/types'
 import { destPhoto } from '../data/photos'
 import { deriveBadges, deriveStats, useStore, type GarageEntry, type Highlight } from '../store'
 import { saveProfile } from '../backend/auth'
-import { addBike, addPhoto, removeBike, removeHighlight, removePhoto, saveHighlight, setBikePhoto, setVisibility } from '../showcase/actions'
+import { addBike, addBikePhotos, addPhoto, makeBikeCover, removeBike, removeBikePhoto, removeHighlight, removePhoto, saveHighlight, setVisibility } from '../showcase/actions'
+import { PhotoViewer } from '../media/PhotoViewer'
+import { BIKE_PHOTO_LIMIT } from '../media/paths'
 import { toJpeg } from '../showcase/image'
 import { PhotoButtons } from '../media/PhotoButtons'
 import { fetchShowcase, type Showcase } from '../showcase/api'
@@ -163,8 +165,8 @@ function Overview({ go, onLog, onEdit, publicView }: { go: (t: TabId) => void; o
         <Panel title="My Bike" right={!publicView && b && <LinkBtn onClick={() => go('garage')}><Pencil size={12} /> Edit</LinkBtn>}>
           {b ? (
             <>
-              {bike?.photoSrc ? (
-                <BikePhoto g={bike} className="h-40 w-full rounded-lg" fallback={<BikeArt hue={b.hue} bikeId={b.id} className="h-40 rounded-lg" />} />
+              {bike && shownPhotos(bike).length ? (
+                <OverviewBikePhotos g={bike} editable={!publicView} fallback={<BikeArt hue={b.hue} bikeId={b.id} className="h-40 rounded-lg" />} />
               ) : (
                 <div className="grid grid-cols-[1fr_62px] gap-2">
                   <BikeArt hue={b.hue} bikeId={b.id} className="h-40 rounded-lg" />
@@ -494,21 +496,108 @@ function Garage({ publicView }: { publicView: boolean }) {
   )
 }
 
-/** The rider's own bike photo, or the fallback artwork when there is none or its signed link has expired. */
-function BikePhoto({ g, className, fallback }: { g: GarageEntry; className: string; fallback: React.ReactNode }) {
-  const [broken, setBroken] = useState(false)
-  useEffect(() => setBroken(false), [g.photoSrc])
+/** The bike's photos that have a working signed link, cover first. */
+const shownPhotos = (g: GarageEntry) => (g.photos ?? []).filter((p): p is { path: string; src: string } => !!p.src)
+const bikeTitle = (g: GarageEntry) => {
   const b = bikeById(g.bikeId)
-  if (!g.photoSrc || broken) return <>{fallback}</>
-  return <img src={g.photoSrc} alt={`${b ? `${b.brand} ${b.model}` : 'Bike'}${g.nickname ? ` “${g.nickname}”` : ''}`} loading="lazy" onError={() => setBroken(true)} className={`object-cover ${className}`} />
+  return `${b ? `${b.brand} ${b.model}` : 'Bike'}${g.nickname ? ` “${g.nickname}”` : ''}`
+}
+
+/** A rider's own bike photo, or the fallback artwork when its signed link has expired or fails to load. */
+function BikePhoto({ src, alt, className, fallback }: { src?: string; alt: string; className: string; fallback: React.ReactNode }) {
+  const [broken, setBroken] = useState(false)
+  useEffect(() => setBroken(false), [src])
+  if (!src || broken) return <>{fallback}</>
+  return <img src={src} alt={alt} loading="lazy" onError={() => setBroken(true)} className={`object-cover ${className}`} />
+}
+
+/** Opens a bike's photos full size. The owner also gets "Make cover" and "Delete photo". */
+function useBikeViewer(g: GarageEntry, editable: boolean) {
+  const say = useStore((s) => s.say)
+  const [index, setIndex] = useState<number | null>(null)
+  const [busy, setBusy] = useState(false)
+  const photos = shownPhotos(g)
+  const current = index === null ? undefined : photos[Math.min(index, photos.length - 1)]
+  const act = async (fn: () => Promise<string | null>, after: (n: number) => number | null) => {
+    setBusy(true)
+    const failed = await fn()
+    setBusy(false)
+    if (failed) return say(failed)
+    setIndex(after(photos.length))
+  }
+  const viewer = index !== null && current ? (
+    <PhotoViewer
+      urls={photos.map((p) => p.src)}
+      index={index}
+      onIndex={setIndex}
+      onClose={() => setIndex(null)}
+      alt={(i) => `${bikeTitle(g)}, photo ${i + 1}`}
+      actions={editable && (
+        <>
+          {photos[0]?.path === current.path
+            ? <span className="tag bg-accent/20 text-accent">Cover photo</span>
+            : <button className="btn btn-ghost" disabled={busy} onClick={() => void act(() => makeBikeCover(g.id, current.path), () => 0)}><Star size={14} /> Make cover</button>}
+          <button className="btn btn-ghost text-bad" disabled={busy} onClick={() => void act(() => removeBikePhoto(g.id, current.path), (n) => (n > 1 ? Math.max(0, Math.min(index, n - 2)) : null))}>
+            {busy ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />} Delete photo
+          </button>
+        </>
+      )}
+    />
+  ) : null
+  return { open: (i: number) => setIndex(i), viewer }
+}
+
+/** Small square thumbnails of a bike's photos; tapping one opens the viewer. */
+function BikeThumbs({ g, open, size = 'h-14 w-14', limit }: { g: GarageEntry; open: (i: number) => void; size?: string; limit?: number }) {
+  const photos = shownPhotos(g)
+  const list = limit ? photos.slice(0, limit) : photos
+  return (
+    <>
+      {list.map((p, i) => {
+        const more = limit && i === limit - 1 ? photos.length - limit : 0
+        return (
+          <button key={p.path} type="button" onClick={() => open(i)} aria-label={`Open photo ${i + 1} of ${photos.length}`} className={`relative shrink-0 overflow-hidden rounded-md bg-surface-2 ${size}`}>
+            <img src={p.src} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+            {more > 0 && <span className="absolute inset-0 grid place-items-center bg-black/55 text-sm font-bold text-white">+{more}</span>}
+          </button>
+        )
+      })}
+    </>
+  )
+}
+
+/** Overview "My Bike" panel: cover photo with up to 3 more beside it, all opening the viewer. */
+function OverviewBikePhotos({ g, editable, fallback }: { g: GarageEntry; editable: boolean; fallback: React.ReactNode }) {
+  const { open, viewer } = useBikeViewer(g, editable)
+  const photos = shownPhotos(g)
+  const cover = (
+    <button type="button" onClick={() => open(0)} aria-label="Open bike photos" className="relative block h-40 w-full overflow-hidden rounded-lg">
+      <BikePhoto src={photos[0].src} alt={bikeTitle(g)} className="absolute inset-0 h-full w-full" fallback={fallback} />
+    </button>
+  )
+  return (
+    <>
+      {photos.length > 1 ? (
+        <div className="grid grid-cols-[1fr_62px] gap-2">
+          {cover}
+          <div className="flex flex-col gap-2"><BikeThumbs g={{ ...g, photos: photos.slice(1) }} open={(i) => open(i + 1)} size="h-[48px] w-full" limit={3} /></div>
+        </div>
+      ) : cover}
+      {viewer}
+    </>
+  )
 }
 
 function GarageCard({ g, label, editable }: { g: GarageEntry; label: string; editable: boolean }) {
   const say = useStore((s) => s.say)
   const [busy, setBusy] = useState(false)
+  const { open, viewer } = useBikeViewer(g, editable)
   const b = bikeById(g.bikeId)
   if (!b) return null
   const title = `${b.brand} ${b.model}`
+  const photos = shownPhotos(g)
+  const count = g.photos?.length ?? 0
+  const room = BIKE_PHOTO_LIMIT - count
   const act = async (fn: () => Promise<string | null>) => {
     setBusy(true)
     const failed = await fn()
@@ -518,25 +607,32 @@ function GarageCard({ g, label, editable }: { g: GarageEntry; label: string; edi
   const hero = <Hero hue={b.hue} className="grid h-24 place-items-center"><div className="relative font-display text-2xl font-extrabold text-white">{title}</div></Hero>
   return (
     <article className="card overflow-hidden">
-      {g.photoSrc ? (
-        <div className="relative aspect-[16/9] bg-surface-2">
-          <BikePhoto g={g} className="absolute inset-0 h-full w-full" fallback={<div className="absolute inset-0">{hero}</div>} />
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-4 pb-2.5 pt-8 font-display text-xl font-extrabold text-white">{title}</div>
-        </div>
+      {photos.length ? (
+        <button type="button" onClick={() => open(0)} aria-label={`Open photos of ${title}`} className="relative block aspect-[16/9] w-full bg-surface-2 text-left">
+          <BikePhoto src={photos[0].src} alt={bikeTitle(g)} className="absolute inset-0 h-full w-full" fallback={<div className="absolute inset-0">{hero}</div>} />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-gradient-to-t from-black/70 to-transparent px-4 pb-2.5 pt-8 text-white">
+            <span className="font-display text-xl font-extrabold">{title}</span>
+            {photos.length > 1 && <span className="flex items-center gap-1 rounded-full bg-black/45 px-2 py-0.5 text-xs font-semibold"><ImageIcon size={12} /> {photos.length}</span>}
+          </div>
+        </button>
       ) : hero}
+      {photos.length > 1 && <div className="flex gap-1.5 overflow-x-auto px-4 pt-3"><BikeThumbs g={g} open={open} size="h-12 w-12" /></div>}
       <div className="p-4">
         <div className="flex items-center justify-between"><span className={`tag ${g.status === 'owned' ? 'bg-accent/20 text-accent' : 'bg-surface-2 text-mute'}`}>{label}</span>{g.year && <span className="text-xs text-mute">{g.year}</span>}</div>
         {g.nickname && <div className="mt-2 font-display text-xl font-bold">“{g.nickname}”</div>}
         {g.mods && <div className="mt-1 flex items-start gap-1.5 text-xs text-mute"><Wrench size={12} className="mt-0.5 shrink-0" /> {g.mods}</div>}
         {editable && (
           <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-mute">
-            <PhotoButtons variant="link" max={1} disabled={busy} onPicked={(bl) => void act(() => setBikePhoto(g.id, bl[0]))} onError={say} cameraLabel={g.photoPath ? 'Retake' : 'Take photo'} galleryLabel={g.photoPath ? 'Change photo' : 'Add photo'} />
-            {g.photoPath && <button className="hover:text-ink disabled:opacity-40" disabled={busy} onClick={() => void act(() => setBikePhoto(g.id, null))}>Remove photo</button>}
+            {room > 0
+              ? <PhotoButtons variant="link" max={room} disabled={busy} onPicked={(bl) => void act(() => addBikePhotos(g.id, bl))} onError={say} cameraLabel="Take photo" galleryLabel="Add photos" />
+              : <span>Photo limit reached</span>}
+            <span className="tabular-nums">{count}/{BIKE_PHOTO_LIMIT}</span>
             <button className="ml-auto hover:text-bad disabled:opacity-40" disabled={busy} onClick={() => void act(() => removeBike(g.id))}>Remove bike</button>
             {busy && <Loader2 size={14} className="animate-spin text-accent" aria-label="Saving" />}
           </div>
         )}
       </div>
+      {viewer}
     </article>
   )
 }
@@ -547,17 +643,27 @@ function AddGarage({ onClose }: { onClose: () => void }) {
   const [year, setYear] = useState('')
   const [nickname, setNickname] = useState('')
   const [mods, setMods] = useState('')
-  const [photo, setPhoto] = useState<{ jpeg: Blob; url: string } | null>(null)
+  const [photos, setPhotos] = useState<{ id: string; jpeg: Blob; url: string }[]>([])
+  const [preparing, setPreparing] = useState(false)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
-  useEffect(() => () => { if (photo) URL.revokeObjectURL(photo.url) }, [photo])
-  const pickPhoto = async (picked: Blob) => {
+  const urls = useRef<string[]>([])
+  useEffect(() => () => urls.current.forEach((u) => URL.revokeObjectURL(u)), [])
+  const pickPhotos = async (picked: Blob[]) => {
     setErr('')
+    setPreparing(true)
     try {
-      const jpeg = await toJpeg(picked)
-      setPhoto({ jpeg, url: URL.createObjectURL(jpeg) })
+      const ready = await Promise.all(picked.slice(0, BIKE_PHOTO_LIMIT - photos.length).map(async (p) => {
+        const jpeg = await toJpeg(p)
+        const url = URL.createObjectURL(jpeg)
+        urls.current.push(url)
+        return { id: crypto.randomUUID(), jpeg, url }
+      }))
+      setPhotos((x) => [...x, ...ready].slice(0, BIKE_PHOTO_LIMIT))
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Couldn’t use that photo.')
+    } finally {
+      setPreparing(false)
     }
   }
   return (
@@ -565,7 +671,7 @@ function AddGarage({ onClose }: { onClose: () => void }) {
       <form className="space-y-4" onSubmit={async (e) => {
         e.preventDefault()
         setBusy(true)
-        const failed = await addBike({ bikeId, status, year: year ? Number(year) : undefined, nickname: nickname.trim() || undefined, mods: mods.trim() || undefined }, photo?.jpeg)
+        const failed = await addBike({ bikeId, status, year: year ? Number(year) : undefined, nickname: nickname.trim() || undefined, mods: mods.trim() || undefined }, photos.map((p) => p.jpeg))
         setBusy(false)
         if (failed) setErr(failed)
         else onClose()
@@ -575,19 +681,24 @@ function AddGarage({ onClose }: { onClose: () => void }) {
         <div className="grid grid-cols-2 gap-3"><Field label="Year (optional)"><input className="input" type="number" min="1980" max="2030" value={year} onChange={(e) => setYear(e.target.value)} /></Field><Field label="Nickname"><input className="input" value={nickname} onChange={(e) => setNickname(e.target.value)} /></Field></div>
         <Field label="Modifications" hint="Separate with commas, e.g. Crash guard, Fog lamps"><input className="input" value={mods} maxLength={300} onChange={(e) => setMods(e.target.value)} /></Field>
         <div>
-          <div className="mb-1.5 text-xs font-semibold text-mute">Photo of your bike (optional)</div>
-          {photo ? (
-            <div className="flex items-center gap-3">
-              <img src={photo.url} alt="Your bike photo" className="h-20 w-28 rounded-lg border border-line object-cover" />
-              <button type="button" className="btn btn-ghost" onClick={() => setPhoto(null)} disabled={busy}><Trash2 size={14} /> Remove</button>
-            </div>
-          ) : (
-            <div className="flex flex-wrap gap-2"><PhotoButtons max={1} disabled={busy} onPicked={(b) => void pickPhoto(b[0])} onError={setErr} cameraLabel="Take photo" galleryLabel="Choose photo" /></div>
+          <div className="mb-1.5 text-xs font-semibold text-mute">Photos of your bike (optional, up to {BIKE_PHOTO_LIMIT}) <span className="font-normal">· the first is the cover</span></div>
+          {(photos.length > 0 || preparing) && (
+            <ul className="mb-2 flex flex-wrap gap-2" aria-label="Bike photos to add">
+              {photos.map((p, i) => (
+                <li key={p.id} className="relative">
+                  <img src={p.url} alt={`Bike photo ${i + 1}`} className="h-16 w-16 rounded-lg border border-line object-cover" />
+                  {i === 0 && <span className="absolute inset-x-0 bottom-0 rounded-b-lg bg-black/55 text-center text-[10px] font-semibold text-white">Cover</span>}
+                  <button type="button" onClick={() => setPhotos((x) => x.filter((y) => y.id !== p.id))} disabled={busy} aria-label={`Remove photo ${i + 1}`} className="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-ink text-bg shadow"><X size={12} /></button>
+                </li>
+              ))}
+              {preparing && <li className="grid h-16 w-16 place-items-center rounded-lg border border-dashed border-line" role="status" aria-label="Preparing photo"><Loader2 size={16} className="animate-spin text-mute" /></li>}
+            </ul>
           )}
+          {photos.length < BIKE_PHOTO_LIMIT && <div className="flex flex-wrap gap-2"><PhotoButtons max={BIKE_PHOTO_LIMIT - photos.length} disabled={busy || preparing} onPicked={(b) => void pickPhotos(b)} onError={setErr} cameraLabel="Take photo" galleryLabel="Choose photos" /></div>}
           <p className="mt-1 text-xs text-mute">Location and camera details are removed before upload. Seen by the riders who can see your profile.</p>
         </div>
         {err && <div role="alert" className="text-sm text-bad">{err}</div>}
-        <div className="flex justify-end"><button className="btn btn-primary" disabled={busy}>{busy ? 'Adding…' : 'Add'}</button></div>
+        <div className="flex justify-end"><button className="btn btn-primary" disabled={busy || preparing}>{busy ? 'Adding…' : 'Add'}</button></div>
       </form>
     </Modal>
   )
@@ -708,6 +819,22 @@ export function RiderProfile() {
   )
 }
 
+/** Another rider's bike on their profile: the cover, with a count when there are more; tap to see them all. */
+function ShowcaseBikeThumb({ g, fallback }: { g: GarageEntry; fallback: React.ReactNode }) {
+  const { open, viewer } = useBikeViewer(g, false)
+  const photos = shownPhotos(g)
+  if (!photos.length) return <>{fallback}</>
+  return (
+    <>
+      <button type="button" onClick={() => open(0)} aria-label={`Open ${photos.length} photo${photos.length === 1 ? '' : 's'} of ${bikeTitle(g)}`} className="relative h-14 w-20 shrink-0 overflow-hidden rounded-lg">
+        <BikePhoto src={photos[0].src} alt={bikeTitle(g)} className="absolute inset-0 h-full w-full" fallback={fallback} />
+        {photos.length > 1 && <span className="absolute bottom-0.5 right-0.5 rounded bg-black/60 px-1 text-[10px] font-bold text-white">{photos.length}</span>}
+      </button>
+      {viewer}
+    </>
+  )
+}
+
 function RiderShowcase({ s }: { s: Showcase }) {
   if (!s.garage.length && !s.highlights.length && !s.photos.length) return null
   const label = { owned: 'Owns', ridden: 'Has ridden', dream: 'Dream bike' } as const
@@ -721,7 +848,7 @@ function RiderShowcase({ s }: { s: Showcase }) {
               const b = bikeById(g.bikeId)
               return (
                 <div key={g.id} className="card flex items-center gap-3 p-3.5">
-                  <BikePhoto g={g} className="h-14 w-20 shrink-0 rounded-lg" fallback={<BikeArt hue={b?.hue ?? 20} bikeId={b?.id} className="h-14 w-20 shrink-0 rounded-lg" />} />
+                  <ShowcaseBikeThumb g={g} fallback={<BikeArt hue={b?.hue ?? 20} bikeId={b?.id} className="h-14 w-20 shrink-0 rounded-lg" />} />
                   <div className="min-w-0">
                     <div className="truncate font-bold">{b ? `${b.brand} ${b.model}` : g.bikeId}{g.nickname && <span className="font-normal text-mute"> · “{g.nickname}”</span>}</div>
                     <div className="text-xs text-mute">{label[g.status]}{g.year ? ` · ${g.year}` : ''}</div>
