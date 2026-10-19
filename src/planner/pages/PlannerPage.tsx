@@ -2,7 +2,7 @@
 // Flow: set preferences → generate → explore the map → review the itinerary → refine → save or share.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Check, FlaskConical, Loader2, RefreshCw, Sparkles, TriangleAlert } from 'lucide-react'
+import { Check, FlaskConical, Image as ImageIcon, Loader2, RefreshCw, Sparkles, TriangleAlert } from 'lucide-react'
 import { Tabs } from '../../components/ui.tsx'
 import { Scene } from '../../components/Scene.tsx'
 import { useStore } from '../../store.ts'
@@ -283,6 +283,7 @@ export default function PlannerPage() {
                   onShare={() => share(savedItem?.name ?? plan.name, plan, summary)}
                   onPost={() => setPostOpen(true)}
                 />
+                {savedItem && saveState === 'saved' && <Link to={`/poster?plan=${savedItem.id}`} className="-mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-accent hover:underline"><ImageIcon size={15} /> Make a poster of this route</Link>}
 
                 {result.plans.length > 0 && <AltCards plans={result.plans} selectedId={plan.id} onSelect={(id) => { setResult({ ...result, selectedId: id }); setActiveId(null) }} diffs={diffs} summaries={summaries} />}
 

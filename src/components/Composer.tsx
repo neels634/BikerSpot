@@ -19,16 +19,17 @@ const kinds: { id: PostType; label: string }[] = [
   { id: 'event', label: 'Event' },
 ]
 
-export function Composer({ onDone, defaultCommunity }: { onDone?: () => void; defaultCommunity?: string }) {
+/** `initial*` prefill the form, e.g. Poster studio's "Post to Community" hands over the poster image and a caption. */
+export function Composer({ onDone, defaultCommunity, initialText = '', initialKind = 'text', initialPhotos }: { onDone?: () => void; defaultCommunity?: string; initialText?: string; initialKind?: PostType; initialPhotos?: Blob[] }) {
   const session = useStore((s) => s.session)
   const communities = useCommunity((s) => s.communities)
   const memberships = useCommunity((s) => s.memberships)
   const publish = useCommunity((s) => s.publish)
-  const [text, setText] = useState('')
+  const [text, setText] = useState(initialText)
   const [community, setCommunity] = useState(defaultCommunity ?? '')
   const [routeId, setRouteId] = useState('')
   const [showRoute, setShowRoute] = useState(false)
-  const [kind, setKind] = useState<PostType>('text')
+  const [kind, setKind] = useState<PostType>(initialKind)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   // Photos are shrunk and stripped of metadata when picked; nothing is uploaded until the rider taps Post.
@@ -37,6 +38,12 @@ export function Composer({ onDone, defaultCommunity }: { onDone?: () => void; de
   const urls = useRef<string[]>([])
   urls.current = photos.map((p) => p.url)
   useEffect(() => () => urls.current.forEach((u) => URL.revokeObjectURL(u)), [])
+  const prefilled = useRef(false)
+  useEffect(() => {
+    if (prefilled.current || !initialPhotos?.length) return
+    prefilled.current = true
+    void addPhotos(initialPhotos)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function addPhotos(blobs: Blob[]) {
     setPreparing(true)
