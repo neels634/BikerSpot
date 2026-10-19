@@ -1,7 +1,7 @@
 // Upload, sign and delete rider photos in Supabase Storage. Storage policies only let riders write JPEGs into their
 // own folder (this module always writes there) and decide who may read each file; reads go through signed links.
 import { friendlyError, supabase } from '../backend/supabase'
-import { type PhotoBucket, SIGNED_URL_TTL_S, photoPath } from './paths'
+import { type PhotoBucket, SIGNED_URL_TTL_S, photoPath, uploadErrorMessage } from './paths'
 
 /** Signed links for the photos the signed-in rider is allowed to see, keyed by path. Paths they can't see, or a
  *  failed request, are simply missing from the map: callers show the rest. Never throws. */
@@ -29,8 +29,8 @@ export async function uploadPhoto(bucket: PhotoBucket, jpeg: Blob): Promise<stri
   const path = photoPath(await currentUserId(), crypto.randomUUID())
   const { error } = await supabase.storage.from(bucket).upload(path, jpeg, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: false })
   if (error) {
-    if (/maximum allowed size|too large|413/i.test(error.message)) throw new Error('That photo is too large to upload.')
-    throw new Error(friendlyError(error, 'Couldn’t upload the photo. Check your connection and try again.'))
+    console.error(`Photo upload to ${bucket} failed:`, error.message)
+    throw new Error(uploadErrorMessage(error.message, friendlyError(error, 'Couldn’t upload the photo. Try again.')))
   }
   return path
 }

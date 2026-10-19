@@ -57,7 +57,7 @@ export const removeHighlight = (kind: Highlight['kind']) =>
   run(async (userId) => { await api.removeHighlight(userId, kind); st().setShowcase({ highlights: st().profile.highlights.filter((x) => x.kind !== kind) }) })
 
 export const addPhoto = (file: Blob) =>
-  run(async (userId) => { const p = await api.uploadPhoto(userId, await toJpeg(file)); st().setShowcase({ photos: [p, ...st().profile.photos] }) }, 'Photo added')
+  run(async () => { const p = await api.uploadPhoto(await toJpeg(file)); st().setShowcase({ photos: [p, ...st().profile.photos] }) }, 'Photo added')
 
 export const removePhoto = (id: string) =>
   run(async () => {

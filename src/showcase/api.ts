@@ -2,8 +2,8 @@
 // (supabase/migrations/*_garage_photos.sql) decide who can see them, based on the owner's profile visibility.
 import { friendlyError, supabase } from '../backend/supabase'
 import type { GarageEntry, Highlight, ProfileData } from '../store'
-import { removePhotos, signPhotos as signLinks, uploadPhotos as uploadFiles } from '../media/upload'
-import { addBikePhotoPaths, bikePhotoPaths, makeCoverPath, removeBikePhotoPath, GARAGE_SELECT, HIGHLIGHT_SELECT, PHOTO_BUCKET, PHOTO_SELECT, garageRow, highlightRow, photoPath, toGarage, toHighlight, type Photo } from './map'
+import { removePhotos, signPhotos as signLinks, uploadPhoto as uploadFile, uploadPhotos as uploadFiles } from '../media/upload'
+import { addBikePhotoPaths, bikePhotoPaths, makeCoverPath, removeBikePhotoPath, GARAGE_SELECT, HIGHLIGHT_SELECT, PHOTO_BUCKET, PHOTO_SELECT, garageRow, highlightRow, toGarage, toHighlight, type Photo } from './map'
 
 type Err = { message?: string; code?: string } | null
 const fail = (e: Err, fallback: string): never => {
@@ -106,10 +106,8 @@ export async function removeHighlight(userId: string, kind: Highlight['kind']) {
   if (error) fail(error, 'Couldn’t remove the highlight.')
 }
 
-export async function uploadPhoto(userId: string, jpeg: Blob, caption = ''): Promise<Photo> {
-  const path = photoPath(userId, crypto.randomUUID())
-  const up = await supabase.storage.from(PHOTO_BUCKET).upload(path, jpeg, { contentType: 'image/jpeg', upsert: false })
-  if (up.error) fail(up.error as Err, 'Couldn’t upload the photo.')
+export async function uploadPhoto(jpeg: Blob, caption = ''): Promise<Photo> {
+  const path = await uploadFile(PHOTO_BUCKET, jpeg)
   const { data, error } = await supabase.from('ride_photos').insert({ path, caption: caption.slice(0, 140) }).select(PHOTO_SELECT).single()
   if (error || !data) {
     await supabase.storage.from(PHOTO_BUCKET).remove([path])

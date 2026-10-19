@@ -49,7 +49,7 @@ async function uploadDeviceData(userId: string, withHighlights: boolean): Promis
   }
   for (const p of st().profile.photos.filter(isDevicePhoto)) {
     try {
-      await api.uploadPhoto(userId, await toJpeg(p.src), p.caption)
+      await api.uploadPhoto(await toJpeg(p.src), p.caption)
       st().setShowcase({ photos: st().profile.photos.filter((x) => x.id !== p.id) })
       n++
     } catch { /* retried next time */ }

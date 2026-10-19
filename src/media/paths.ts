@@ -44,3 +44,13 @@ export const toPhotoPaths = (v: unknown): string[] => (Array.isArray(v) ? v.filt
 
 /** How long a signed photo link works. Cached posts and garages keep their links this long; a reload signs new ones. */
 export const SIGNED_URL_TTL_S = 6 * 60 * 60
+
+/** What to tell the rider when Storage refuses an upload. Storage gives a reason, so say it rather than blaming the
+ *  connection; `fallback` covers everything else (friendlyError already handles network and permission errors). */
+export function uploadErrorMessage(message: string, fallback: string) {
+  if (/maximum allowed size|too large|413/i.test(message)) return 'That photo is too large to upload.'
+  if (/bucket not found/i.test(message)) return 'Photo storage isn’t set up on the server yet, so photos can’t be uploaded right now.'
+  if (/mime type/i.test(message)) return 'The server didn’t accept this photo’s format. Try a different photo.'
+  if (/jwt|exp"? claim/i.test(message)) return 'Your sign-in has expired. Sign in again to upload photos.'
+  return fallback
+}
