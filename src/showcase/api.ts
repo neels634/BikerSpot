@@ -7,7 +7,13 @@ import { addBikePhotoPaths, bikePhotoPaths, makeCoverPath, removeBikePhotoPath, 
 
 type Err = { message?: string; code?: string } | null
 const fail = (e: Err, fallback: string): never => {
-  throw new Error(e && 'code' in e && e.code === 'P0001' && e.message ? e.message : friendlyError(e ?? {}, fallback))
+  if (e && 'code' in e && e.code === 'P0001' && e.message) throw new Error(e.message)
+  // A refused write here is a server set-up problem (missing grant or policy), not the rider's fault: say which step.
+  if (e?.code === '42501' || /row-level security/i.test(e?.message ?? '')) {
+    console.error('Garage save refused:', e?.code, e?.message)
+    throw new Error(`${fallback} The server refused it (garage permissions). The BikerSpot team needs to run the garage photo repair.`)
+  }
+  throw new Error(friendlyError(e ?? {}, fallback))
 }
 
 export interface Showcase { garage: GarageEntry[]; highlights: Highlight[]; photos: Photo[] }
