@@ -1,10 +1,9 @@
-import { Link, useNavigate } from 'react-router-dom'
-import { Bike, Bookmark, Check, Clock, Gauge, GitCompareArrows, Heart, Mountain, Route as RouteIcon, Zap } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { Bookmark, Clock, Mountain, Route as RouteIcon } from 'lucide-react'
 import { Hero, fmtHours } from './ui'
-import { BikeArt } from './Scene'
 import { destPhoto } from '../data/photos'
 import { destById } from '../data/destinations'
-import type { Bike as BikeT, Route } from '../data/types'
+import type { Route } from '../data/types'
 import { useStore } from '../store'
 
 export function RouteCard({ route, compactCard }: { route: Route; compactCard?: boolean }) {
@@ -42,44 +41,6 @@ export function RouteCard({ route, compactCard }: { route: Route; compactCard?: 
         className={`absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-full backdrop-blur transition-colors ${saved ? 'bg-accent text-white' : 'bg-black/50 text-white hover:bg-black/70'}`}
       >
         <Bookmark size={15} fill={saved ? 'currentColor' : 'none'} />
-      </button>
-    </div>
-  )
-}
-
-export function BikeCard({ bike, selected, onSelect }: { bike: BikeT; selected?: boolean; onSelect?: (id: string) => void }) {
-  const s = useStore()
-  const fav = s.favBikes.includes(bike.id)
-  const cmp = s.compare.includes(bike.id)
-  const inner = (
-    <>
-      <BikeArt hue={bike.hue} bikeId={bike.id} className="h-32" />
-      <div className="p-3">
-        <div className="truncate text-[15px] font-bold leading-tight">{bike.brand} {bike.model}</div>
-        <div className="mt-1 text-[17px] font-extrabold leading-none">{bike.priceLakh ? `₹ ${bike.priceLakh.toFixed(2)} Lakh` : 'Price n/a'}</div>
-        <div className="text-[10px] text-mute">(Ex-showroom, approx.)</div>
-        <div className="mt-2 flex items-center gap-2.5 whitespace-nowrap text-[10.5px] text-mute">
-          <span className="flex items-center gap-1"><Gauge size={12} /> {bike.cc ? `${bike.cc} cc` : 'Electric'}</span>
-          <span className="flex items-center gap-1"><Zap size={12} /> {bike.bhp ? `${bike.bhp} hp` : '—'}</span>
-          <span className="flex items-center gap-1"><Bike size={12} /> {bike.category}</span>
-        </div>
-      </div>
-    </>
-  )
-  return (
-    <div className={`card relative overflow-hidden transition-shadow hover:shadow-md ${selected ? 'ring-2 ring-accent' : ''}`}>
-      {onSelect ? <button className="block w-full text-left" onClick={() => onSelect(bike.id)} aria-label={`Preview ${bike.brand} ${bike.model}`}>{inner}</button> : <Link to={`/bikes/${bike.id}`} className="block">{inner}</Link>}
-      <button
-        className={`absolute right-2 top-2 grid h-7 w-7 place-items-center rounded-full bg-surface/90 shadow ${fav ? 'text-bad' : 'text-ink/70'}`}
-        onClick={() => s.toggleFavBike(bike.id)} aria-pressed={fav} aria-label={fav ? 'Remove from wishlist' : 'Add to wishlist'}
-      >
-        <Heart size={14} fill={fav ? 'currentColor' : 'none'} />
-      </button>
-      <button
-        className={`absolute left-2 top-2 flex h-7 items-center gap-1 rounded-full px-2 text-[10px] font-semibold shadow ${cmp ? 'bg-accent text-white' : 'bg-surface/90 text-ink/70'}`}
-        onClick={() => s.toggleCompare(bike.id)} aria-pressed={cmp}
-      >
-        {cmp ? <Check size={12} /> : <GitCompareArrows size={12} />} Compare
       </button>
     </div>
   )

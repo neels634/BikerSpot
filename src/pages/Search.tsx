@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Compass, Bike, Loader2, Route as RouteIcon, Users, User } from 'lucide-react'
+import { Compass, Loader2, Route as RouteIcon, Users, User } from 'lucide-react'
 import { Avatar, Empty, PageHeader } from '../components/ui'
-import { bikes } from '../data/bikes'
 import { destById, destinations, routes } from '../data/destinations'
 import { useStore } from '../store'
 import * as api from '../community/api'
@@ -42,29 +41,23 @@ export default function SearchPage() {
 
   // Permission-aware: private communities only surface for their members.
   const cs = q ? groupCommunities(communities, memberships, userId, q).visible : []
-  const bs = q ? bikes.filter((b) => has(b.brand, b.model, b.category)) : []
   const ds = q ? destinations.filter((d) => has(d.name, d.district, d.category, d.region)) : []
   const rs = q ? routes.filter((x) => has(x.name, destById(x.to)?.name, destById(x.from)?.name)) : []
   const searching = !!q && (r === null || posts.status === 'loading')
   const ps = q ? posts.posts : []
-  const total = (r?.length ?? 0) + cs.length + bs.length + ds.length + rs.length + ps.length
+  const total = (r?.length ?? 0) + cs.length + ds.length + rs.length + ps.length
 
   return (
     <div>
       <PageHeader title="Search" sub={q ? (searching ? 'Searching…' : `${total} result${total === 1 ? '' : 's'} for “${params.get('q')}”`) : 'Type in the search bar above.'} />
       {searching && total === 0 && <div className="grid place-items-center py-10"><Loader2 size={24} className="animate-spin text-accent" /></div>}
-      {q && !searching && total === 0 && <Empty title="No results" hint="Try a brand, model, destination or rider name." />}
+      {q && !searching && total === 0 && <Empty title="No results" hint="Try a destination, route, community or rider name." />}
       {rs.length + ds.length > 0 && (
         <Group title="Routes & destinations" icon={<Compass size={20} />}>
           <div className="card divide-y divide-line">
             {rs.map((x) => <Link key={x.id} to={`/explore/${x.id}`} className="flex items-center justify-between gap-3 p-3.5 hover:bg-surface-2"><span className="flex items-center gap-2"><RouteIcon size={15} className="text-mute" /> {x.name}</span><span className="text-xs text-mute">{x.km} km</span></Link>)}
             {ds.map((d) => <Link key={d.id} to={`/explore`} className="flex items-center justify-between gap-3 p-3.5 hover:bg-surface-2"><span>{d.name}</span><span className="text-xs text-mute">{d.category} · {d.district}</span></Link>)}
           </div>
-        </Group>
-      )}
-      {bs.length > 0 && (
-        <Group title="Motorcycles" icon={<Bike size={20} />}>
-          <div className="card divide-y divide-line">{bs.map((b) => <Link key={b.id} to={`/bikes/${b.id}`} className="flex items-center justify-between p-3.5 hover:bg-surface-2"><span>{b.brand} {b.model}</span><span className="text-xs text-mute">{b.category} · {b.cc} cc</span></Link>)}</div>
         </Group>
       )}
       {cs.length > 0 && (

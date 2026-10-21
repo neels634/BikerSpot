@@ -32,27 +32,13 @@ export interface Route {
   source: string
 }
 
+/** A motorcycle model riders can pick (garage, ride log, booking, planner). Names only, no specs. */
 export interface Bike {
   id: string
   brand: string
   model: string
-  year: number
   category: 'Commuter' | 'Naked' | 'Sports' | 'Adventure' | 'Cruiser' | 'Touring' | 'Scrambler' | 'Retro' | 'Off-road' | 'Electric'
-  cc: number
-  bhp: number | null
-  nm: number | null
-  weightKg: number | null
-  fuelL: number | null
-  mileage: number | null
-  priceLakh: number | null
-  transmission: string
-  brakes: string
-  suspension: string
-  overview: string
-  pros: string[]
-  cons: string[]
-  communityId?: string
-  source: string
+  /** Colour of the illustrated artwork shown when the rider has no photo of the bike. */
   hue: number
 }
 

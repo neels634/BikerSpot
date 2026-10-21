@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useOutletContext } from 'react-router-dom'
-import { ArrowRight, Bike, ChevronRight, Clock, Compass, MapPin, Mountain, Route as RouteIcon, Users } from 'lucide-react'
+import { ArrowRight, ChevronRight, Clock, Compass, ImageIcon, MapPin, Mountain, Route as RouteIcon, Users } from 'lucide-react'
 import { Composer } from '../components/Composer'
 import { feedTabs } from '../community/feed'
 import { useFeed } from '../community/hooks'
@@ -17,7 +17,7 @@ const tiles = [
   { to: '/explore', title: 'Find Routes', sub: 'Plan your next ride', icon: MapPin },
   { to: '/community', title: 'Join Community', sub: 'Meet riders like you', icon: Users },
   { to: '/explore?tab=saved', title: 'Discover Places', sub: 'Your saved routes', icon: Mountain },
-  { to: '/bikes', title: 'Browse Bikes', sub: 'Reviews, specs and more', icon: Bike },
+  { to: '/poster', title: 'Poster Studio', sub: 'Share your ride as a poster', icon: ImageIcon },
 ]
 
 export default function HomePage() {

@@ -181,7 +181,7 @@ export function PrefsForm({ prefs, onChange, onGenerate, onReset, busy }: { pref
               {BIKE_CLASSES.map((b) => <option key={b.id} value={`c:${b.id}`}>{b.label}</option>)}
             </optgroup>
           </select>
-          {picked && <p className="mt-1.5 text-xs text-white/55">From your garage — treated as a {bikeClassLabel(prefs.bikeClass).toLowerCase()} for terrain and range advice. <Link to="/bikes" className="text-accent-2 hover:underline">Manage garage</Link></p>}
+          {picked && <p className="mt-1.5 text-xs text-white/55">From your garage — treated as a {bikeClassLabel(prefs.bikeClass).toLowerCase()} for terrain and range advice. <Link to="/profile?tab=garage" className="text-accent-2 hover:underline">Manage garage</Link></p>}
         </div>
         <div>
           <Label>Who’s riding?</Label>
