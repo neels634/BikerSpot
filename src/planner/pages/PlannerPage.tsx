@@ -21,12 +21,13 @@ import { AltCards, CompareTable, Highlights, PlanHeader, SafetyNotes } from '../
 import { PlannerMapView } from '../ui/PlannerMapView.tsx'
 import { PrefsForm } from '../ui/PrefsForm.tsx'
 import { Refine, type RefineEntry } from '../ui/Refine.tsx'
+import { SpotsAlong } from '../ui/SpotsAlong.tsx'
 import { PostModal } from '../ui/PostModal.tsx'
 import { MetaModal, SavedList } from '../ui/Saved.tsx'
 
 interface Result { plans: Plan[]; selectedId: string; prefs: RidePrefs; notes: string[] }
 type Status = 'idle' | 'loading' | 'ready' | 'error'
-type InfoTab = 'itinerary' | 'highlights' | 'safety' | 'compare'
+type InfoTab = 'along' | 'itinerary' | 'highlights' | 'safety' | 'compare'
 
 const STEPS = ['Reading your preferences', 'Shortlisting places that fit', 'Looking up road distances and times', 'Building your itinerary']
 const QUICK_STARTS: { title: string; sub: string; patch: Partial<RidePrefs> }[] = [
@@ -122,7 +123,7 @@ export default function PlannerPage() {
     const r: Result = { plans: res.plans, selectedId: chosen.id, prefs: p, notes: res.notes }
     setResult(r)
     setActiveId(null)
-    setInfoTab('itinerary')
+    setInfoTab(p.destMode === 'specific' ? 'along' : 'itinerary')
     setStatus('ready')
     opts?.onDone?.(r)
     setTimeout(() => headingRef.current?.focus({ preventScroll: true }), 50)
@@ -300,10 +301,11 @@ export default function PlannerPage() {
                   </div>
                   <div className="card p-4 sm:p-5">
                     <Tabs<InfoTab>
-                      tabs={[{ id: 'itinerary', label: 'Itinerary' }, { id: 'highlights', label: 'Highlights' }, { id: 'safety', label: `Safety & notes${summary.warnings.some((w) => w.level === 'caution') ? ' ●' : ''}` }, ...(result.plans.length > 1 ? [{ id: 'compare' as const, label: 'Compare' }] : [])]}
+                      tabs={[...(result.prefs.destMode === 'specific' ? [{ id: 'along' as const, label: 'Spots along the way' }] : []), { id: 'itinerary', label: 'Itinerary' }, { id: 'highlights', label: 'Highlights' }, { id: 'safety', label: `Safety & notes${summary.warnings.some((w) => w.level === 'caution') ? ' ●' : ''}` }, ...(result.plans.length > 1 ? [{ id: 'compare' as const, label: 'Compare' }] : [])]}
                       value={infoTab}
                       onChange={setInfoTab}
                     />
+                    {infoTab === 'along' && result.prefs.destMode === 'specific' && <SpotsAlong plan={plan} prefs={result.prefs} onChange={(next) => { edit(next); s.say(next.points.length > plan.points.length ? 'Stop added — route recalculated' : 'Stop removed — route recalculated') }} onPrefs={(patch) => { const np = { ...result.prefs, ...patch }; setResult({ ...result, prefs: np }); setPrefs((cur) => ({ ...cur, ...patch })); store.setPrefs({ ...prefs, ...patch }) }} />}
                     {infoTab === 'itinerary' && <Itinerary plan={plan} prefs={result.prefs} summary={summary} activeId={activeId} onActive={setActiveId} onChange={edit} />}
                     {infoTab === 'highlights' && <Highlights plan={plan} summary={summary} />}
                     {infoTab === 'safety' && <SafetyNotes summary={summary} prefs={result.prefs} />}
