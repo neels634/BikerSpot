@@ -12,7 +12,6 @@ import PlannerPage from './planner/pages/PlannerPage'
 import { PassportPage, RouteDetail } from './pages/Explore'
 import SettingsPage from './pages/Settings'
 import WelcomePage from './pages/Welcome'
-import BikesPage, { BikeDetail, ComparePage } from './pages/Bikes'
 import ProfilePage, { RiderProfile } from './pages/Profile'
 import SearchPage from './pages/Search'
 import DiscoverPage from './booking/pages/Discover'
@@ -65,9 +64,6 @@ export default function App() {
         <Route path="/book-rides/organizer/:id/edit" element={<RideFormPage />} />
         <Route path="/book-rides/:id" element={<RideDetailPage />} />
         <Route path="/book-rides/:id/book" element={<BookFlowPage />} />
-        <Route path="/bikes" element={<BikesPage />} />
-        <Route path="/bikes/compare" element={<ComparePage />} />
-        <Route path="/bikes/:id" element={<BikeDetail />} />
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/u/:username" element={<RiderProfile />} />
         <Route path="/poster" element={<Suspense fallback={<div className="skeleton h-96" />}><PosterPage /></Suspense>} />

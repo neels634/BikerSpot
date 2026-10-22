@@ -1,5 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom'
-import { Bell, ImageIcon, LogOut, Moon, RotateCcw, ShieldCheck, User } from 'lucide-react'
+import { Bell, LogOut, Moon, RotateCcw, ShieldCheck, User } from 'lucide-react'
 import { useStore } from '../store'
 import { signOut } from '../backend/auth'
 import { loadMyRides } from '../rides/sync'
@@ -49,8 +49,7 @@ export default function SettingsPage() {
           <select className="input !w-auto" aria-label="Profile visibility" value={s.profile.visibility} onChange={(e) => void setVisibility(e.target.value as 'public').then((err) => err && s.say(err))}><option value="public">Public</option><option value="followers">Followers only</option><option value="private">Private</option></select>
         </Row>
         <Row icon={<Bell size={18} />} title="Notifications" sub="See activity from riders and communities"><Link to="/notifications" className="btn btn-ghost">Open</Link></Row>
-        <Row icon={<ImageIcon size={18} />} title="Poster studio" sub="Turn a ride or route into a shareable graphic"><Link to="/poster" className="btn btn-ghost">Open</Link></Row>
-        <Row icon={<RotateCcw size={18} />} title="Clear device data" sub="Remove saved routes, favourite bikes, the compare list and achievement notices from this device, and reload your rides, garage and photos from your account. Nothing in your account is deleted.">
+        <Row icon={<RotateCcw size={18} />} title="Clear device data" sub="Remove saved routes and achievement notices from this device, and reload your rides, garage and photos from your account. Nothing in your account is deleted.">
           <button className="btn btn-danger" onClick={() => { if (confirm('Clear the saved items on this device and reload your account data?')) { s.resetDemo(); void loadMyRides().then(loadMyShowcase); s.say('Device data cleared') } }}>Clear</button>
         </Row>
         <Row icon={<LogOut size={18} />} title="Sign out" sub="End this session on this device"><button className="btn btn-dark" onClick={() => { void signOut(); nav('/login') }}>Sign out</button></Row>

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { Bike as BikeIcon, Camera, Loader2, Castle, Compass, Eye, Flag, Flame, Gauge, ImageIcon, Link2, Lock, MapPin, Mountain, Pencil, Plus, Route as RouteIcon, Star, Trash2, Users, Waves, Wrench, X, Zap } from 'lucide-react'
-import { BikeCard, RouteCard } from '../components/cards'
+import { Bike as BikeIcon, Camera, Loader2, Castle, Compass, Eye, Flag, Flame, Gauge, ImageIcon, Link2, Lock, MapPin, Mountain, Pencil, Plus, Route as RouteIcon, Star, Trash2, Users, Waves, Wrench, X } from 'lucide-react'
+import { RouteCard } from '../components/cards'
 import { BikeArt, Scene } from '../components/Scene'
 import { Avatar, Empty, Field, Hero, Modal, Stat, Tabs, VerificationTag, fmtDate, fmtHours } from '../components/ui'
 import { LogRide } from './Explore'
@@ -174,8 +174,7 @@ function Overview({ go, onLog, onEdit, publicView }: { go: (t: TabId) => void; o
                 </div>
               )}
               <div className="mt-3 text-[15px] font-extrabold">{b.brand} {b.model}</div>
-              <div className="text-xs text-mute">{b.category} · {b.cc ? `${b.cc} cc` : 'Electric'}</div>
-              <div className="mt-2 flex gap-4 text-xs text-mute"><span className="flex items-center gap-1"><Gauge size={13} /> {b.cc ? `${b.cc} cc` : '—'}</span><span className="flex items-center gap-1"><Zap size={13} /> {b.bhp ? `${b.bhp} hp` : '—'}</span><span className="flex items-center gap-1"><BikeIcon size={13} /> {b.category}</span></div>
+              <div className="text-xs text-mute">{b.category}</div>
               {!publicView && <button className="btn btn-primary mt-3 w-full" onClick={() => go('garage')}>Edit Bike Details</button>}
             </>
           ) : <Empty title="No bike in your garage" hint="Add the motorcycle you ride." action={!publicView ? <button className="btn btn-primary" onClick={() => go('garage')}>Add a bike</button> : undefined} />}
@@ -275,11 +274,9 @@ function Overview({ go, onLog, onEdit, publicView }: { go: (t: TabId) => void; o
 function Saved() {
   const s = useStore()
   const sr = routes.filter((r) => s.savedRoutes.includes(r.id))
-  const sb = bikes.filter((b) => s.favBikes.includes(b.id))
   return (
     <div className="space-y-6">
       <section><h2 className="mb-3 text-base font-extrabold">Saved routes</h2>{sr.length ? <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{sr.map((r) => <RouteCard key={r.id} route={r} compactCard />)}</div> : <Empty title="No saved routes" hint="Tap the bookmark on any route." action={<Link to="/explore" className="btn btn-primary">Find routes</Link>} />}</section>
-      <section><h2 className="mb-3 text-base font-extrabold">Bike wishlist</h2>{sb.length ? <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{sb.map((b) => <BikeCard key={b.id} bike={b} />)}</div> : <Empty title="Wishlist is empty" action={<Link to="/bikes" className="btn btn-primary">Browse bikes</Link>} />}</section>
     </div>
   )
 }

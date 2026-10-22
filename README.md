@@ -1,6 +1,6 @@
 # BikerSpot
 
-Prototype of the BikerSpot Master PRD (Home, Community, AI Ride Planner + Bike Passport, Bikes, Profile, Poster studio).
+Prototype of the BikerSpot Master PRD (Home, Community, AI Ride Planner + Bike Passport, Profile, Poster studio).
 **Accounts and the Community are real**, backed by Supabase (see below). Everything else is still sample data held in the browser (`localStorage`).
 
 ```bash
@@ -73,7 +73,7 @@ step (approving an organizer) through `psql`. `scripts/local-supabase/up.sh` run
 - Bike specs and prices are approximate sample data.
 - Moderation of reports and ride verification are not built yet. Rides logged by hand are always `Manual · unverified`.
 - Payments are a mock checkout; no money moves.
-- Saved routes, favourite bikes, the compare list and achievement notices are stored on the device only, and are cleared
+- Saved routes and achievement notices are stored on the device only, and are cleared
   when a different rider signs in on it. Everything else a rider creates is in their account.
 
 ## Layout

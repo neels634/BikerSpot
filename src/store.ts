@@ -41,7 +41,7 @@ export interface SignedInRider {
 
 // Accounts, posts, communities, follows, rides, garage, highlights and photos live in the Supabase backend.
 // This store keeps the signed-in rider's identity, a cache of their own data, and device-only data (saved items,
-// compare list, achievement notices).
+// achievement notices).
 interface State {
   /** Username of the signed-in rider, or null. Set from the backend session by src/backend/auth.ts. */
   session: string | null
@@ -54,8 +54,6 @@ interface State {
   owner: string | null
   profile: ProfileData
   savedRoutes: string[]
-  favBikes: string[]
-  compare: string[]
   rides: Ride[]
   garage: GarageEntry[]
   /** True once this device's garage/highlights/photos and visibility were reconciled with the backend (src/showcase/sync.ts). */
@@ -66,9 +64,6 @@ interface State {
   signIn: (r: SignedInRider) => void
   signOut: () => void
   toggleSavedRoute: (id: string) => void
-  toggleFavBike: (id: string) => void
-  toggleCompare: (id: string) => void
-  clearCompare: () => void
   /** Replaces the ride list with the backend's (src/rides/sync.ts). `remap` updates highlight links to uploaded rides. */
   setRides: (rides: Ride[], remap?: Record<string, string>) => void
   /** Adds a ride the backend just saved, and announces any badges it unlocks. */
@@ -86,8 +81,6 @@ interface State {
 const personal = () => ({
   profile: { displayName: '', bio: '', location: '', about: '', visibility: 'public' as const, highlights: [] as Highlight[], photos: [] as ProfileData['photos'] },
   savedRoutes: [] as string[],
-  favBikes: [] as string[],
-  compare: [] as string[],
   rides: [] as Ride[],
   garage: [] as GarageEntry[],
   showcaseSynced: false,
@@ -128,18 +121,6 @@ export const useStore = create<State>()(
           const on = s.savedRoutes.includes(id)
           return { savedRoutes: on ? s.savedRoutes.filter((x) => x !== id) : [...s.savedRoutes, id], toast: on ? 'Removed from saved routes' : 'Route saved' }
         }),
-      toggleFavBike: (id) =>
-        set((s) => {
-          const on = s.favBikes.includes(id)
-          return { favBikes: on ? s.favBikes.filter((x) => x !== id) : [...s.favBikes, id], toast: on ? 'Removed from favorites' : 'Added to favorites' }
-        }),
-      toggleCompare: (id) =>
-        set((s) => {
-          if (s.compare.includes(id)) return { compare: s.compare.filter((x) => x !== id) }
-          if (s.compare.length >= 4) return { toast: 'You can compare up to 4 motorcycles' }
-          return { compare: [...s.compare, id] }
-        }),
-      clearCompare: () => set({ compare: [] }),
 
       setRides: (rides, remap) =>
         set((s) => ({
@@ -179,11 +160,12 @@ export const useStore = create<State>()(
     {
       name: 'bikerspot-prototype-v2',
       // v3 moved accounts, posts, comments, follows and memberships to the backend; drop the old local copies.
-      version: 3,
-      migrate: (old) => {
-        const { accounts: _a, posts: _p, comments: _c, liked: _l, reposted: _r, following: _f, membership: _m, customCommunities: _cc, ...keep } = old as Record<string, unknown>
-        void [_a, _p, _c, _l, _r, _f, _m, _cc]
-        return { ...keep, owner: null, userId: null } as unknown as State
+      // v4 removed the Bikes catalog, so favourite bikes and the compare list are dropped too.
+      version: 4,
+      migrate: (old, from) => {
+        const { accounts: _a, posts: _p, comments: _c, liked: _l, reposted: _r, following: _f, membership: _m, customCommunities: _cc, favBikes: _fb, compare: _cmp, ...keep } = old as Record<string, unknown>
+        void [_a, _p, _c, _l, _r, _f, _m, _cc, _fb, _cmp]
+        return (from < 3 ? { ...keep, owner: null, userId: null } : keep) as unknown as State
       },
       partialize: (s) => {
         const { toast: _t, ...rest } = s
