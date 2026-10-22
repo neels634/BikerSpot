@@ -1,5 +1,4 @@
 /* Public landing page. Fixed poster palette (not the app's themed tokens): it reads the same in light and dark. */
-@font-face { font-family: 'Unbounded'; src: url('/fonts/unbounded-800-latin.woff2') format('woff2'); font-weight: 800; font-display: swap; }
 @font-face { font-family: 'Onest'; src: url('/fonts/onest-latin.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
 
 .lp {
