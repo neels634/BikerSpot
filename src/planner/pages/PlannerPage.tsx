@@ -197,11 +197,11 @@ export default function PlannerPage() {
   return (
     <div className="space-y-4">
       <nav aria-label="AI Ride Planner sections" className="flex flex-wrap gap-1.5">
-        <button onClick={() => setTab('plan')} aria-current={tab === 'plan' ? 'page' : undefined} className={`${pillBase} ${tab === 'plan' ? 'bg-accent text-white' : 'bg-night-2 text-white/75 hover:bg-white/10'}`}>Plan a ride</button>
-        <button onClick={() => setTab('meetup')} aria-current={tab === 'meetup' ? 'page' : undefined} className={`${pillBase} ${tab === 'meetup' ? 'bg-accent text-white' : 'bg-night-2 text-white/75 hover:bg-white/10'}`}>Meet-up <span className="ml-1 rounded bg-white/20 px-1 text-[9px] font-extrabold uppercase tracking-wider">New</span></button>
-        <button onClick={() => setTab('saved')} aria-current={tab === 'saved' ? 'page' : undefined} className={`${pillBase} ${tab === 'saved' ? 'bg-accent text-white' : 'bg-night-2 text-white/75 hover:bg-white/10'}`}>Saved routes{savedSuffix}</button>
-        <Link to="/explore/routes" className={`${pillBase} bg-night-2 text-white/75 hover:bg-white/10`}>Route library <span className="ml-1 rounded bg-white/20 px-1 text-[9px] font-extrabold uppercase tracking-wider">1,000</span></Link>
-        <Link to="/explore/passport" className={`${pillBase} bg-night-2 text-white/75 hover:bg-white/10`}>Bike Passport</Link>
+        <button onClick={() => setTab('plan')} aria-current={tab === 'plan' ? 'page' : undefined} className={`${pillBase} ${tab === 'plan' ? 'bg-accent text-white' : 'bg-surface text-ink/75 hover:bg-line'}`}>Plan a ride</button>
+        <button onClick={() => setTab('meetup')} aria-current={tab === 'meetup' ? 'page' : undefined} className={`${pillBase} ${tab === 'meetup' ? 'bg-accent text-white' : 'bg-surface text-ink/75 hover:bg-line'}`}>Meet-up <span className="ml-1 rounded bg-ink/10 px-1 text-[9px] font-extrabold uppercase tracking-wider">New</span></button>
+        <button onClick={() => setTab('saved')} aria-current={tab === 'saved' ? 'page' : undefined} className={`${pillBase} ${tab === 'saved' ? 'bg-accent text-white' : 'bg-surface text-ink/75 hover:bg-line'}`}>Saved routes{savedSuffix}</button>
+        <Link to="/explore/routes" className={`${pillBase} bg-surface text-ink/75 hover:bg-line`}>Route library <span className="ml-1 rounded bg-ink/10 px-1 text-[9px] font-extrabold uppercase tracking-wider">1,000</span></Link>
+        <Link to="/explore/passport" className={`${pillBase} bg-surface text-ink/75 hover:bg-line`}>Bike Passport</Link>
       </nav>
 
       <Scene slot="hero-explore" tone="forest" shade="left" className="h-72 rounded-2xl sm:h-80">
@@ -217,9 +217,9 @@ export default function PlannerPage() {
         <PlanningGlyph />
       </Scene>
 
-      <div className="flex items-start gap-2 rounded-xl border border-white/10 bg-night-2 px-3.5 py-2.5 text-xs text-white/70">
+      <div className="flex items-start gap-2 rounded-xl border border-line bg-surface px-3.5 py-2.5 text-xs text-ink/70">
         <FlaskConical size={14} className="mt-0.5 shrink-0 text-accent-2" />
-        <span>Prototype planner: routes are built by rules (<strong className="text-white">no AI model</strong>) from BikerSpot’s Maharashtra place list. Distances are <strong className="text-white">road-routed on OpenStreetMap</strong> and times are engine drive times without traffic; there is <strong className="text-white">no live traffic, weather or road-closure data</strong>. Always check conditions before you ride.</span>
+        <span>Prototype planner: routes are built by rules (<strong className="text-ink">no AI model</strong>) from BikerSpot’s Maharashtra place list. Distances are <strong className="text-ink">road-routed on OpenStreetMap</strong> and times are engine drive times without traffic; there is <strong className="text-ink">no live traffic, weather or road-closure data</strong>. Always check conditions before you ride.</span>
       </div>
 
       {tab === 'meetup' ? (

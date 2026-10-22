@@ -9,7 +9,7 @@ import { BIKE_CATEGORY_TO_CLASS, BIKE_CLASSES, DEST_EXAMPLES, DEST_MODES, DISTAN
 import { leg, nearestDest, resolvePlace } from '../geo.ts'
 import { DETOURS, SPOT_TYPES } from '../along.ts'
 import type { DetourId, InterestId, RidePrefs, RoadPrefId, SpotType } from '../types.ts'
-import { Chip, Label, Section, Seg, darkInput } from './kit.tsx'
+import { Chip, Label, Section, Seg } from './kit.tsx'
 
 const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v])
 const MAX_STOPS = 5
@@ -83,13 +83,13 @@ export function PrefsForm({ prefs, onChange, onGenerate, onReset, busy }: { pref
 
   return (
     <form
-      className="space-y-3 rounded-2xl border border-white/10 bg-night-2 p-4 text-white sm:p-5"
+      className="space-y-3 rounded-2xl border border-line bg-surface p-4 text-ink sm:p-5"
       onSubmit={(e) => { e.preventDefault(); onGenerate() }}
       aria-label="Ride preferences"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-lg font-extrabold">Set your ride preferences</h2>
-        <button type="button" onClick={onReset} className="flex items-center gap-1.5 text-xs font-medium text-white/60 hover:text-white"><RotateCcw size={13} /> Reset</button>
+        <button type="button" onClick={onReset} className="flex items-center gap-1.5 text-xs font-medium text-mute hover:text-ink"><RotateCcw size={13} /> Reset</button>
       </div>
 
       <Section n={1} title="Where are you riding?" summary={sum.route} open={!!open[1]} onToggle={() => toggleSec(1)}>
@@ -97,20 +97,20 @@ export function PrefsForm({ prefs, onChange, onGenerate, onReset, busy }: { pref
           <Label hint="Current location, a city, a specific point or any custom place">Starting location</Label>
           <div className="flex flex-col gap-2 sm:flex-row">
             <div className="relative flex-1">
-              <MapPin size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-white/50" />
-              <input className={`${darkInput} !pl-9`} list="planner-places" value={prefs.startText} onChange={(e) => set({ startText: e.target.value })} placeholder="e.g. Pune, Kothrud, Mumbai…" aria-label="Starting location" autoComplete="off" />
+              <MapPin size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-mute" />
+              <input className={`input !pl-9`} list="planner-places" value={prefs.startText} onChange={(e) => set({ startText: e.target.value })} placeholder="e.g. Pune, Kothrud, Mumbai…" aria-label="Starting location" autoComplete="off" />
             </div>
-            <button type="button" onClick={useMyLocation} disabled={locBusy} className="btn !border !border-white/10 !bg-night !text-white hover:!bg-white/5"><Crosshair size={15} /> {locBusy ? 'Locating…' : 'Use my location'}</button>
+            <button type="button" onClick={useMyLocation} disabled={locBusy} className="btn btn-ghost"><Crosshair size={15} /> {locBusy ? 'Locating…' : 'Use my location'}</button>
             {profileHome?.kind === 'place' && profileHome.dest.name !== prefs.startText && (
-              <button type="button" onClick={() => set({ startText: profileHome.dest.name })} className="btn !border !border-white/10 !bg-night !text-white hover:!bg-white/5"><User size={15} /> {profileHome.dest.name} (profile)</button>
+              <button type="button" onClick={() => set({ startText: profileHome.dest.name })} className="btn btn-ghost"><User size={15} /> {profileHome.dest.name} (profile)</button>
             )}
           </div>
           <datalist id="planner-places">{destinations.map((d) => <option key={d.id} value={d.name} />)}</datalist>
           <p className="mt-1.5 flex items-center gap-1.5 text-xs" role="status">
-            {startOk?.kind === 'place' ? <><Check size={13} className="text-good" /> <span className="text-white/70">Recognised: {startOk.dest.name}, {startOk.dest.region}</span></>
-              : <><TriangleAlert size={13} className="text-warn" /> <span className="text-white/70">Not in the prototype’s place list yet — pick a suggestion as you type. Using your location is optional; nothing is requested unless you tap the button.</span></>}
+            {startOk?.kind === 'place' ? <><Check size={13} className="text-good" /> <span className="text-ink/70">Recognised: {startOk.dest.name}, {startOk.dest.region}</span></>
+              : <><TriangleAlert size={13} className="text-warn" /> <span className="text-ink/70">Not in the prototype’s place list yet — pick a suggestion as you type. Using your location is optional; nothing is requested unless you tap the button.</span></>}
           </p>
-          {locNote && <p className="mt-1 text-xs text-white/60">{locNote}</p>}
+          {locNote && <p className="mt-1 text-xs text-mute">{locNote}</p>}
         </div>
 
         <div>
@@ -129,33 +129,33 @@ export function PrefsForm({ prefs, onChange, onGenerate, onReset, busy }: { pref
                     <li key={i}>
                       <div className="flex items-center gap-2">
                         <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-good/80 text-[11px] font-extrabold text-night">{i + 1}</span>
-                        <input className={`${darkInput} flex-1`} list="planner-places" value={v} onChange={(e) => setVia(via.map((x, k) => (k === i ? e.target.value : x)))} placeholder="e.g. Wai, Bhor, a fort or a lake…" aria-label={`Stop ${i + 1}`} autoComplete="off" />
-                        <button type="button" className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/10 text-white/70 hover:bg-white/5 disabled:opacity-30" disabled={i === 0} onClick={() => moveVia(i, -1)} aria-label={`Move stop ${i + 1} up`}><ArrowUp size={15} /></button>
-                        <button type="button" className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/10 text-white/70 hover:bg-white/5 disabled:opacity-30" disabled={i === via.length - 1} onClick={() => moveVia(i, 1)} aria-label={`Move stop ${i + 1} down`}><ArrowDown size={15} /></button>
-                        <button type="button" className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/10 text-white/70 hover:bg-white/5" onClick={() => setVia(via.filter((_, k) => k !== i))} aria-label={`Remove stop ${i + 1}`}><X size={15} /></button>
+                        <input className={`input flex-1`} list="planner-places" value={v} onChange={(e) => setVia(via.map((x, k) => (k === i ? e.target.value : x)))} placeholder="e.g. Wai, Bhor, a fort or a lake…" aria-label={`Stop ${i + 1}`} autoComplete="off" />
+                        <button type="button" className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-line text-ink/70 hover:bg-surface-2 disabled:opacity-30" disabled={i === 0} onClick={() => moveVia(i, -1)} aria-label={`Move stop ${i + 1} up`}><ArrowUp size={15} /></button>
+                        <button type="button" className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-line text-ink/70 hover:bg-surface-2 disabled:opacity-30" disabled={i === via.length - 1} onClick={() => moveVia(i, 1)} aria-label={`Move stop ${i + 1} down`}><ArrowDown size={15} /></button>
+                        <button type="button" className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-line text-ink/70 hover:bg-surface-2" onClick={() => setVia(via.filter((_, k) => k !== i))} aria-label={`Remove stop ${i + 1}`}><X size={15} /></button>
                       </div>
-                      {v.trim() && r?.kind !== 'place' && <p className="ml-8 mt-1 flex items-center gap-1.5 text-xs text-white/70"><TriangleAlert size={13} className="text-warn" /> {r?.kind === 'area' ? `“${v}” is an area — pick one place in it.` : 'Not in the prototype’s place list yet — pick a suggestion as you type.'}</p>}
+                      {v.trim() && r?.kind !== 'place' && <p className="ml-8 mt-1 flex items-center gap-1.5 text-xs text-ink/70"><TriangleAlert size={13} className="text-warn" /> {r?.kind === 'area' ? `“${v}” is an area — pick one place in it.` : 'Not in the prototype’s place list yet — pick a suggestion as you type.'}</p>}
                     </li>
                   )
                 })}
               </ol>
               {via.length < MAX_STOPS
                 ? <button type="button" onClick={() => setVia([...via, ''])} className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-accent-2 hover:underline"><Plus size={15} /> {via.length ? 'Add another stop' : 'Add a stop'}</button>
-                : <p className="mt-2 text-xs text-white/50">Up to {MAX_STOPS} stops. Add more along the way after planning.</p>}
+                : <p className="mt-2 text-xs text-mute">Up to {MAX_STOPS} stops. Add more along the way after planning.</p>}
             </div>
 
             <div>
               <Label hint="A place or an area such as “Konkan”">Destination</Label>
               <div className="flex gap-2">
-                <input className={`${darkInput} flex-1`} list="planner-places" value={prefs.destText} onChange={(e) => set({ destText: e.target.value })} placeholder="e.g. Lonavala" aria-label="Destination" autoComplete="off" />
-                <button type="button" onClick={() => set({ startText: prefs.destText, destText: prefs.startText, via: [...via].reverse() })} className="btn shrink-0 !border !border-white/10 !bg-night !text-white hover:!bg-white/5" title="Swap start and destination"><ArrowUpDown size={15} /> Swap</button>
+                <input className={`input flex-1`} list="planner-places" value={prefs.destText} onChange={(e) => set({ destText: e.target.value })} placeholder="e.g. Lonavala" aria-label="Destination" autoComplete="off" />
+                <button type="button" onClick={() => set({ startText: prefs.destText, destText: prefs.startText, via: [...via].reverse() })} className="btn shrink-0 btn-ghost" title="Swap start and destination"><ArrowUpDown size={15} /> Swap</button>
               </div>
               <div className="mt-2 flex flex-wrap items-center gap-2">
-                <span className="text-xs text-white/50">Try:</span>
+                <span className="text-xs text-mute">Try:</span>
                 {DEST_EXAMPLES.map((d) => <Chip key={d} on={prefs.destText === d} onClick={() => set({ destText: d })}>{d}</Chip>)}
               </div>
-              {prefs.destText.trim() && !destOk && <p className="mt-1.5 flex items-center gap-1.5 text-xs text-white/70"><TriangleAlert size={13} className="text-warn" /> Not in the prototype’s place list yet.</p>}
-              {destOk?.kind === 'area' && <p className="mt-1.5 text-xs text-white/60">“{prefs.destText}” is an area — the planner will choose destinations along the {destOk.label}.</p>}
+              {prefs.destText.trim() && !destOk && <p className="mt-1.5 flex items-center gap-1.5 text-xs text-ink/70"><TriangleAlert size={13} className="text-warn" /> Not in the prototype’s place list yet.</p>}
+              {destOk?.kind === 'area' && <p className="mt-1.5 text-xs text-mute">“{prefs.destText}” is an area — the planner will choose destinations along the {destOk.label}.</p>}
             </div>
 
             <div>
@@ -183,12 +183,12 @@ export function PrefsForm({ prefs, onChange, onGenerate, onReset, busy }: { pref
         {prefs.destMode === 'specific' ? (
           <div>
             <Label hint="worked out from your route">Ride distance</Label>
-            <p className="rounded-xl border border-dashed border-white/15 bg-night px-3.5 py-2.5 text-sm text-white/85">
+            <p className="rounded-xl border border-dashed border-line bg-surface-2 px-3.5 py-2.5 text-sm text-ink/85">
               {routeDist
-                ? <>{routeDist.estimate ? '≈' : ''}<strong className="text-white">{routeDist.km} km</strong> {prefs.tripType === 'round' ? 'there and back' : 'one way'} · ~{Math.floor(routeDist.minutes / 60)}h {String(routeDist.minutes % 60).padStart(2, '0')}m engine time, no traffic{routeDist.estimate ? ' · part estimated' : ' · road distance'} <span className="text-white/50">(changes as you add stops)</span></>
+                ? <>{routeDist.estimate ? '≈' : ''}<strong className="text-ink">{routeDist.km} km</strong> {prefs.tripType === 'round' ? 'there and back' : 'one way'} · ~{Math.floor(routeDist.minutes / 60)}h {String(routeDist.minutes % 60).padStart(2, '0')}m engine time, no traffic{routeDist.estimate ? ' · part estimated' : ' · road distance'} <span className="text-mute">(changes as you add stops)</span></>
                 : 'Set a recognised start and destination to see the distance.'}
             </p>
-            <p className="mt-1.5 text-xs text-white/50">With a destination, the route sets the distance; the planner may add a few scenic stops on the way.</p>
+            <p className="mt-1.5 text-xs text-mute">With a destination, the route sets the distance; the planner may add a few scenic stops on the way.</p>
           </div>
         ) : (
         <div>
@@ -197,8 +197,8 @@ export function PrefsForm({ prefs, onChange, onGenerate, onReset, busy }: { pref
             {DISTANCES.map((d) => <Chip key={d.id} on={prefs.distance === d.id} onClick={() => set({ distance: d.id })}>{d.label}</Chip>)}
           </div>
           {prefs.distance === 'custom' && (
-            <label className="mt-3 flex items-center gap-2 text-sm text-white/80">About
-              <input type="number" min={10} max={2000} step={10} className={`${darkInput} !w-28`} value={prefs.customKm} onChange={(e) => set({ customKm: Number(e.target.value) })} aria-label="Custom distance in kilometres" /> km
+            <label className="mt-3 flex items-center gap-2 text-sm text-ink/80">About
+              <input type="number" min={10} max={2000} step={10} className={`input !w-28`} value={prefs.customKm} onChange={(e) => set({ customKm: Number(e.target.value) })} aria-label="Custom distance in kilometres" /> km
             </label>
           )}
         </div>
@@ -209,8 +209,8 @@ export function PrefsForm({ prefs, onChange, onGenerate, onReset, busy }: { pref
             {DURATIONS.map((d) => <Chip key={d.id} on={prefs.duration === d.id} onClick={() => set({ duration: d.id })}>{d.label}</Chip>)}
           </div>
           {prefs.duration === 'custom' && (
-            <label className="mt-3 flex items-center gap-2 text-sm text-white/80">
-              <input type="number" min={1} max={14} className={`${darkInput} !w-24`} value={prefs.customDays} onChange={(e) => set({ customDays: Number(e.target.value) })} aria-label="Custom duration in days" /> day(s)
+            <label className="mt-3 flex items-center gap-2 text-sm text-ink/80">
+              <input type="number" min={1} max={14} className={`input !w-24`} value={prefs.customDays} onChange={(e) => set({ customDays: Number(e.target.value) })} aria-label="Custom duration in days" /> day(s)
             </label>
           )}
         </div>
@@ -228,7 +228,7 @@ export function PrefsForm({ prefs, onChange, onGenerate, onReset, busy }: { pref
           <div className="flex flex-wrap gap-2">
             {ROAD_PREFS.map((r) => <Chip key={r.id} on={prefs.roads.includes(r.id)} onClick={() => set({ roads: toggle<RoadPrefId>(prefs.roads, r.id) })}>{r.label}</Chip>)}
           </div>
-          <p className="mt-2 text-xs text-white/50">The prototype has no live traffic, toll or road-surface data. These choices steer the planner’s road-type scoring; they don’t promise smooth roads or light traffic on the day.</p>
+          <p className="mt-2 text-xs text-mute">The prototype has no live traffic, toll or road-surface data. These choices steer the planner’s road-type scoring; they don’t promise smooth roads or light traffic on the day.</p>
         </div>
       </Section>
 
@@ -239,7 +239,7 @@ export function PrefsForm({ prefs, onChange, onGenerate, onReset, busy }: { pref
         </div>
         <div>
           <Label hint="tailors terrain and fuel-range advice">Motorcycle</Label>
-          <select className={darkInput} value={bikeValue} onChange={(e) => pickBike(e.target.value)} aria-label="Motorcycle">
+          <select className="input" value={bikeValue} onChange={(e) => pickBike(e.target.value)} aria-label="Motorcycle">
             {garage.length > 0 && (
               <optgroup label="My garage">
                 {garage.map(({ g, bike }) => <option key={g.id} value={`g:${g.id}`}>{bike!.brand} {bike!.model}{g.nickname ? ` (${g.nickname})` : ''}</option>)}
@@ -249,7 +249,7 @@ export function PrefsForm({ prefs, onChange, onGenerate, onReset, busy }: { pref
               {BIKE_CLASSES.map((b) => <option key={b.id} value={`c:${b.id}`}>{b.label}</option>)}
             </optgroup>
           </select>
-          {picked && <p className="mt-1.5 text-xs text-white/55">From your garage — treated as a {bikeClassLabel(prefs.bikeClass).toLowerCase()} for terrain and range advice. <Link to="/profile?tab=garage" className="text-accent-2 hover:underline">Manage garage</Link></p>}
+          {picked && <p className="mt-1.5 text-xs text-mute">From your garage — treated as a {bikeClassLabel(prefs.bikeClass).toLowerCase()} for terrain and range advice. <Link to="/profile?tab=garage" className="text-accent-2 hover:underline">Manage garage</Link></p>}
         </div>
         <div>
           <Label>Who’s riding?</Label>
@@ -257,7 +257,7 @@ export function PrefsForm({ prefs, onChange, onGenerate, onReset, busy }: { pref
             {GROUPS.map((g) => <Chip key={g.id} on={prefs.group === g.id} onClick={() => set({ group: g.id })}>{g.label}</Chip>)}
           </div>
           {prefs.group === 'organized' && (
-            <p className="mt-2 rounded-lg border border-white/10 bg-night px-3 py-2 text-xs text-white/70">
+            <p className="mt-2 rounded-lg border border-line bg-surface-2 px-3 py-2 text-xs text-ink/70">
               Organized rides are booked in Book Rides. <Link to="/book-rides" className="font-semibold text-accent-2 hover:underline">Browse {tours} available rides →</Link> You can still plan your own route here — matching tours show up next to your results.
             </p>
           )}
@@ -278,7 +278,7 @@ export function PrefsForm({ prefs, onChange, onGenerate, onReset, busy }: { pref
         <button className="btn btn-primary !h-12 !px-7 !text-[15px] shadow-lg shadow-accent/20" disabled={busy}>
           <Sparkles size={17} /> {busy ? 'Planning…' : 'Generate My Ride'}
         </button>
-        <p className="text-xs text-white/55">Rule-based prototype planner · no account data leaves this device</p>
+        <p className="text-xs text-mute">Rule-based prototype planner · no account data leaves this device</p>
       </div>
     </form>
   )
