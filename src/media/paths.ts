@@ -52,6 +52,6 @@ export function uploadErrorMessage(message: string, fallback: string) {
   if (/bucket not found/i.test(message)) return 'Photo storage isn’t set up on the server yet, so photos can’t be uploaded right now.'
   if (/mime type/i.test(message)) return 'The server didn’t accept this photo’s format. Try a different photo.'
   if (/jwt|exp"? claim/i.test(message)) return 'Your sign-in has expired. Sign in again to upload photos.'
-  if (/row-level security|permission denied|unauthori[sz]ed/i.test(message)) return 'The server refused the photo upload (photo storage permissions). The BikerSpot team needs to run the garage photo repair.'
+  if (/row-level security|permission denied|unauthori[sz]ed/i.test(message)) return 'The server refused the photo upload (photo storage permissions). The BikerSpot team needs to run garage repair v2.'
   return fallback
 }

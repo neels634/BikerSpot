@@ -11,7 +11,7 @@ const fail = (e: Err, fallback: string): never => {
   // A refused write here is a server set-up problem (missing grant or policy), not the rider's fault: say which step.
   if (e?.code === '42501' || /row-level security/i.test(e?.message ?? '')) {
     console.error('Garage save refused:', e?.code, e?.message)
-    throw new Error(`${fallback} The server refused it (garage permissions). The BikerSpot team needs to run the garage photo repair.`)
+    throw new Error(`${fallback} The server refused it (garage permissions). The BikerSpot team needs to run garage repair v2.`)
   }
   throw new Error(friendlyError(e ?? {}, fallback))
 }
