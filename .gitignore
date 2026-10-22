@@ -7,3 +7,6 @@ tsconfig.tsbuildinfo
 .env.*.local
 scripts/local-supabase/.bin
 scripts/route-library/data/shapes.cache.json
+
+# design-taste-frontend working files (inspector screenshots, direction sheet)
+.taste-skill/
