@@ -24,9 +24,6 @@ const nav2 = [
   { to: '/settings', label: 'Settings', icon: Settings },
 ] as const
 
-/** The planner, Profile and Book Rides use the dark chrome from the design; everything else is light. */
-const isDarkRoute = (p: string) => p === '/explore' || p === '/profile' || p.startsWith('/u/') || p.startsWith('/book-rides')
-
 export function Wordmark({ dark, size = 'md' }: { dark?: boolean; size?: 'md' | 'lg' | 'xl' }) {
   const t = size === 'xl' ? 'text-6xl' : size === 'lg' ? 'text-4xl' : 'text-[27px]'
   return (
@@ -56,8 +53,8 @@ export function ProtectedLayout() {
   }
   // New riders create their profile first (once; they can skip it).
   if (!onboarded) return <Navigate to="/welcome" replace />
-  // Dark chrome on the routes designed dark, and everywhere when the rider turns dark mode on.
-  const dark = isDarkRoute(loc.pathname) || theme === 'dark'
+  // The chrome follows the rider's theme setting on every route (light unless dark mode is on).
+  const dark = theme === 'dark'
   return (
     <div className={`min-h-full ${dark ? 'bg-night' : 'bg-bg'}`}>
       <div className="mx-auto flex min-h-full max-w-[1480px]">

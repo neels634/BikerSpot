@@ -296,6 +296,8 @@ function toPlan(r: Raw, p: RidePrefs, style: RideStyle): Plan {
   return { id: uid(), name: nameFor(r, p, style), style, points, dismissed: [], departure: '07:00' }
 }
 
+const routeKm = (seq: string[]) => seq.slice(0, -1).reduce((a, id, i) => a + leg(id, seq[i + 1]).km, 0)
+
 export function generatePlans(p: RidePrefs): GenerateResult {
   const notes: string[] = []
   const startR = resolvePlace(p.startText)
@@ -312,6 +314,40 @@ export function generatePlans(p: RidePrefs): GenerateResult {
     ends = dR.kind === 'place' ? [dR.dest.id] : dR.candidates.filter((c) => c !== start)
     if (dR.kind === 'area') notes.push(`“${p.destText}” is an area, so the planner chose destinations along the ${dR.label}.`)
     if (ends.length === 1 && ends[0] === start) return { ok: false, code: 'no-route', message: 'Your start and destination are the same place. Choose “Circular ride” for a loop, or pick a different destination.' }
+  }
+
+  // The rider's own stops (specific destination only), ridden through in their order and never dropped.
+  const viaIds: string[] = []
+  if (p.destMode === 'specific') {
+    for (const text of (p.via ?? []).map((v) => v.trim()).filter(Boolean)) {
+      const r = resolvePlace(text)
+      if (r?.kind !== 'place') {
+        return { ok: false, code: 'unresolved-stop', message: r?.kind === 'area' ? `“${text}” is an area. Pick one place in it as a stop, such as ${destById(r.candidates[0])?.name}.` : `The stop “${text}” isn't in the prototype's place list yet. Pick a suggestion as you type, or remove the stop.` }
+      }
+      if (r.dest.id !== start && !ends.includes(r.dest.id) && !viaIds.includes(r.dest.id)) viaIds.push(r.dest.id)
+    }
+  }
+
+  // With a specific destination the route decides the distance, so the distance picker doesn't apply: search between
+  // the direct ride and 1.5× it (custom distance n gives 0.8n–1.2n).
+  if (p.destMode === 'specific') {
+    const direct = Math.min(...ends.map((e) => (e ? routeKm([start, ...viaIds, e]) : Infinity))) * (isClosed(p) ? 2 : 1)
+    if (Number.isFinite(direct)) p = { ...p, distance: 'custom', customKm: Math.round(direct * 1.25) }
+  }
+
+  if (viaIds.length) {
+    const last = viaIds[viaIds.length - 1]
+    const end = [...ends].filter((e): e is string => !!e).sort((a, b) => leg(last, a).km - leg(last, b).km)[0]
+    const seq = [start, ...viaIds, end, ...(isClosed(p) ? [start] : [])]
+    const r = evaluate(seq, { passThrough: viaIds.map((_, i) => i + 1), visited: [...viaIds, end] }, p, null)!
+    const plan = toPlan(r, p, 'balanced')
+    plan.name = `${destById(start)?.name} to ${destById(end)?.name} via ${viaIds.map((id) => destById(id)?.name).join(', ')}`
+    for (const pt of plan.points) if (viaIds.includes(pt.destId) && pt.kind === 'waypoint') { pt.mine = true; pt.why = ['Your stop', ...pt.why.filter((w) => w !== 'Your stop')] }
+    plan.departure = recommendDeparture(plan, p)
+    const bad = validatePlan(plan)
+    if (bad.length) return { ok: false, code: 'unavailable', message: `Generated plan failed validation: ${bad[0]}` }
+    notes.push('Your stops are ridden in the order you gave them. Add spots along the way below, or change the stops in the itinerary.')
+    return { ok: true, plans: [plan], notes }
   }
 
   let cands: Raw[] = []

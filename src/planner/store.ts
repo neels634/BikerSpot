@@ -3,6 +3,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { bikes } from '../data/bikes.ts'
+import { DEFAULT_DETOUR, DEFAULT_SPOT_TYPES } from './along.ts'
 import { BIKE_CATEGORY_TO_CLASS } from './catalog.ts'
 import { resolvePlace } from './geo.ts'
 import type { Plan, RidePrefs, SavedPlan } from './types.ts'
@@ -30,6 +31,9 @@ export function defaultPrefs(): RidePrefs {
     group: 'solo',
     breakfast: false,
     must: [],
+    via: [],
+    detour: DEFAULT_DETOUR,
+    spotTypes: [...DEFAULT_SPOT_TYPES],
   }
 }
 

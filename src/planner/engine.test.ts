@@ -11,7 +11,7 @@ import type { GenerateResult, Plan, RidePrefs } from './types.ts'
 
 const base: RidePrefs = {
   startText: 'Pune', destMode: 'specific', destText: 'Lonavala', tripType: 'round', distance: '100-200', customKm: 150, duration: 'full', customDays: 2,
-  interests: ['scenic', 'curvy'], roads: ['mixed'], experience: 'intermediate', garageId: '', bikeClass: 'adventure', group: 'solo', breakfast: false, must: [],
+  interests: ['scenic', 'curvy'], roads: ['mixed'], experience: 'intermediate', garageId: '', bikeClass: 'adventure', group: 'solo', breakfast: false, must: [], via: [], detour: 'short', spotTypes: ['viewpoint', 'water', 'fort', 'hill', 'nature', 'town'],
 }
 const ok = (r: GenerateResult) => { assert.equal(r.ok, true, r.ok ? '' : r.message); return (r as Extract<GenerateResult, { ok: true }>).plans }
 const names = (p: Plan) => p.points.map((x) => destById(x.destId)!.name)
@@ -208,5 +208,38 @@ describe('prototype provider', () => {
   it('resolves with the same shape the engine returns', async () => {
     const r = await prototypeProvider.generate(base, { delayMs: 0 })
     assert.equal(r.ok, true)
+  })
+})
+
+describe('stops on the way (specific destination)', () => {
+  const trip: RidePrefs = { ...base, destText: 'Mahabaleshwar', tripType: 'oneway', duration: 'full' }
+  const ids = (plan: Plan) => plan.points.map((x) => x.destId)
+
+  it('rides through the rider’s stops in their order and marks them as theirs', () => {
+    const [plan] = ok(generatePlans({ ...trip, via: ['Wai', 'Panchgani'] }))
+    assert.deepEqual(ids(plan), ['pune', 'wai', 'panchgani', 'mahabaleshwar'])
+    assert.ok(plan.points.filter((x) => x.mine).length === 2)
+    assert.equal(validatePlan(plan).length, 0)
+    const [rev] = ok(generatePlans({ ...trip, via: ['Panchgani', 'Wai'] }))
+    assert.deepEqual(ids(rev), ['pune', 'panchgani', 'wai', 'mahabaleshwar'])
+  })
+
+  it('ignores empty, repeated and start/destination stops, and returns to the start on a round trip', () => {
+    const [plan] = ok(generatePlans({ ...trip, tripType: 'round', via: ['', 'Wai', 'wai', 'Pune', 'Mahabaleshwar'] }))
+    assert.deepEqual(ids(plan), ['pune', 'wai', 'mahabaleshwar', 'pune'])
+  })
+
+  it('rejects a stop that is not a known place instead of inventing one', () => {
+    const r = generatePlans({ ...trip, via: ['Atlantis'] })
+    assert.equal(r.ok, false)
+    assert.equal(!r.ok && r.code, 'unresolved-stop')
+    const area = generatePlans({ ...trip, via: ['Konkan'] })
+    assert.ok(!area.ok && /is an area/.test(area.message))
+  })
+
+  it('takes the distance from the route, not the distance picker, when a destination is set', () => {
+    const r = generatePlans({ ...trip, distance: 'u50' })
+    assert.equal(r.ok, true)
+    assert.ok(r.ok && !r.notes.some((n) => /could not all be met/.test(n)))
   })
 })
