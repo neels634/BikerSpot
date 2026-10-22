@@ -1,24 +1,37 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Check, Crosshair, MapPin, RotateCcw, Sparkles, TriangleAlert, User } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, Check, Crosshair, MapPin, Plus, RotateCcw, Sparkles, TriangleAlert, User, X } from 'lucide-react'
 import { bikes } from '../../data/bikes.ts'
 import { destinations } from '../../data/destinations.ts'
 import { useStore } from '../../store.ts'
 import { useAllRides } from '../../booking/store.ts'
 import { BIKE_CATEGORY_TO_CLASS, BIKE_CLASSES, DEST_EXAMPLES, DEST_MODES, DISTANCES, DURATIONS, EXPERIENCE, GROUPS, INTERESTS, ROAD_PREFS, bikeClassLabel, interestLabel } from '../catalog.ts'
-import { nearestDest, resolvePlace } from '../geo.ts'
-import type { InterestId, RidePrefs, RoadPrefId } from '../types.ts'
+import { leg, nearestDest, resolvePlace } from '../geo.ts'
+import { DETOURS, SPOT_TYPES } from '../along.ts'
+import type { DetourId, InterestId, RidePrefs, RoadPrefId, SpotType } from '../types.ts'
 import { Chip, Label, Section, Seg, darkInput } from './kit.tsx'
 
 const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v])
+const MAX_STOPS = 5
+
+/** Road distance of start → stops → destination (and back on a round trip), or null while a place isn't recognised. */
+function routeDistance(p: RidePrefs): { km: number; minutes: number; estimate: boolean } | null {
+  if (p.destMode !== 'specific') return null
+  const ids = [p.startText, ...(p.via ?? []).filter((v) => v.trim()), p.destText].map((t) => resolvePlace(t))
+  if (ids.some((r) => r?.kind !== 'place')) return null
+  const seq = ids.map((r) => (r as Extract<NonNullable<typeof r>, { kind: 'place' }>).dest.id).filter((id, i, a) => id !== a[i - 1])
+  if (p.tripType === 'round') seq.push(seq[0])
+  const legs = seq.slice(0, -1).map((a, i) => leg(a, seq[i + 1]))
+  return { km: Math.round(legs.reduce((a, l) => a + l.km, 0)), minutes: Math.round(legs.reduce((a, l) => a + l.hours, 0) * 60), estimate: legs.some((l) => l.basis !== 'routed') }
+}
 
 function summaries(p: RidePrefs) {
   const dist = p.distance === 'custom' ? `~${p.customKm} km` : DISTANCES.find((d) => d.id === p.distance)?.label
   const dur = p.duration === 'custom' ? `${p.customDays} day${p.customDays === 1 ? '' : 's'}` : DURATIONS.find((d) => d.id === p.duration)?.label
   const mode = DEST_MODES.find((m) => m.id === p.destMode)?.label
   return {
-    route: `${p.startText || '—'} · ${p.destMode === 'specific' ? `to ${p.destText || '—'}` : mode}${p.destMode === 'loop' ? '' : p.tripType === 'round' ? ' · round trip' : ' · one-way'}`,
-    when: `${dist} · ${dur}`,
+    route: `${p.startText || '—'} · ${p.destMode === 'specific' ? `to ${p.destText || '—'}${(p.via ?? []).filter((v) => v.trim()).length ? ` via ${(p.via ?? []).filter((v) => v.trim()).join(', ')}` : ''}` : mode}${p.destMode === 'loop' ? '' : p.tripType === 'round' ? ' · round trip' : ' · one-way'}`,
+    when: `${p.destMode === 'specific' ? 'distance from your route' : dist} · ${dur}`,
     style: `${p.interests.length} interest${p.interests.length === 1 ? '' : 's'} · ${p.roads.length} road preference${p.roads.length === 1 ? '' : 's'}${p.must.length + (p.breakfast ? 1 : 0) ? ` · ${p.must.length + (p.breakfast ? 1 : 0)} refinement${p.must.length + (p.breakfast ? 1 : 0) === 1 ? '' : 's'}` : ''}`,
     rider: `${EXPERIENCE.find((e) => e.id === p.experience)?.label} · ${bikeClassLabel(p.bikeClass)} · ${GROUPS.find((g) => g.id === p.group)?.label}`,
   }
@@ -62,6 +75,10 @@ export function PrefsForm({ prefs, onChange, onGenerate, onReset, busy }: { pref
   }
   const picked = garage.find((x) => x.g.id === prefs.garageId)
   const toggleSec = (n: number) => setOpen({ ...open, [n]: !open[n] })
+  const via = prefs.via ?? []
+  const setVia = (v: string[]) => set({ via: v.slice(0, MAX_STOPS) })
+  const moveVia = (i: number, d: -1 | 1) => { const v = [...via]; [v[i], v[i + d]] = [v[i + d], v[i]]; setVia(v) }
+  const routeDist = routeDistance(prefs)
   const tripLocked = prefs.destMode === 'loop'
 
   return (
@@ -102,16 +119,55 @@ export function PrefsForm({ prefs, onChange, onGenerate, onReset, busy }: { pref
         </div>
 
         {prefs.destMode === 'specific' && (
-          <div>
-            <Label hint="A place or an area such as “Konkan”">Destination</Label>
-            <input className={darkInput} list="planner-places" value={prefs.destText} onChange={(e) => set({ destText: e.target.value })} placeholder="e.g. Lonavala" aria-label="Destination" autoComplete="off" />
-            <div className="mt-2 flex flex-wrap items-center gap-2">
-              <span className="text-xs text-white/50">Try:</span>
-              {DEST_EXAMPLES.map((d) => <Chip key={d} on={prefs.destText === d} onClick={() => set({ destText: d })}>{d}</Chip>)}
+          <>
+            <div>
+              <Label hint="places you want to ride through, in order — optional">Stops on the way</Label>
+              <ol className="space-y-2" aria-label="Stops on the way">
+                {via.map((v, i) => {
+                  const r = v.trim() ? resolvePlace(v) : null
+                  return (
+                    <li key={i}>
+                      <div className="flex items-center gap-2">
+                        <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-good/80 text-[11px] font-extrabold text-night">{i + 1}</span>
+                        <input className={`${darkInput} flex-1`} list="planner-places" value={v} onChange={(e) => setVia(via.map((x, k) => (k === i ? e.target.value : x)))} placeholder="e.g. Wai, Bhor, a fort or a lake…" aria-label={`Stop ${i + 1}`} autoComplete="off" />
+                        <button type="button" className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/10 text-white/70 hover:bg-white/5 disabled:opacity-30" disabled={i === 0} onClick={() => moveVia(i, -1)} aria-label={`Move stop ${i + 1} up`}><ArrowUp size={15} /></button>
+                        <button type="button" className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/10 text-white/70 hover:bg-white/5 disabled:opacity-30" disabled={i === via.length - 1} onClick={() => moveVia(i, 1)} aria-label={`Move stop ${i + 1} down`}><ArrowDown size={15} /></button>
+                        <button type="button" className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/10 text-white/70 hover:bg-white/5" onClick={() => setVia(via.filter((_, k) => k !== i))} aria-label={`Remove stop ${i + 1}`}><X size={15} /></button>
+                      </div>
+                      {v.trim() && r?.kind !== 'place' && <p className="ml-8 mt-1 flex items-center gap-1.5 text-xs text-white/70"><TriangleAlert size={13} className="text-warn" /> {r?.kind === 'area' ? `“${v}” is an area — pick one place in it.` : 'Not in the prototype’s place list yet — pick a suggestion as you type.'}</p>}
+                    </li>
+                  )
+                })}
+              </ol>
+              {via.length < MAX_STOPS
+                ? <button type="button" onClick={() => setVia([...via, ''])} className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-accent-2 hover:underline"><Plus size={15} /> {via.length ? 'Add another stop' : 'Add a stop'}</button>
+                : <p className="mt-2 text-xs text-white/50">Up to {MAX_STOPS} stops. Add more along the way after planning.</p>}
             </div>
-            {prefs.destText.trim() && !destOk && <p className="mt-1.5 flex items-center gap-1.5 text-xs text-white/70"><TriangleAlert size={13} className="text-warn" /> Not in the prototype’s place list yet.</p>}
-            {destOk?.kind === 'area' && <p className="mt-1.5 text-xs text-white/60">“{prefs.destText}” is an area — the planner will choose destinations along the {destOk.label}.</p>}
-          </div>
+
+            <div>
+              <Label hint="A place or an area such as “Konkan”">Destination</Label>
+              <div className="flex gap-2">
+                <input className={`${darkInput} flex-1`} list="planner-places" value={prefs.destText} onChange={(e) => set({ destText: e.target.value })} placeholder="e.g. Lonavala" aria-label="Destination" autoComplete="off" />
+                <button type="button" onClick={() => set({ startText: prefs.destText, destText: prefs.startText, via: [...via].reverse() })} className="btn shrink-0 !border !border-white/10 !bg-night !text-white hover:!bg-white/5" title="Swap start and destination"><ArrowUpDown size={15} /> Swap</button>
+              </div>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <span className="text-xs text-white/50">Try:</span>
+                {DEST_EXAMPLES.map((d) => <Chip key={d} on={prefs.destText === d} onClick={() => set({ destText: d })}>{d}</Chip>)}
+              </div>
+              {prefs.destText.trim() && !destOk && <p className="mt-1.5 flex items-center gap-1.5 text-xs text-white/70"><TriangleAlert size={13} className="text-warn" /> Not in the prototype’s place list yet.</p>}
+              {destOk?.kind === 'area' && <p className="mt-1.5 text-xs text-white/60">“{prefs.destText}” is an area — the planner will choose destinations along the {destOk.label}.</p>}
+            </div>
+
+            <div>
+              <Label hint="suggested after planning — add the ones you like">Spots along the way</Label>
+              <div className="flex flex-wrap gap-2">
+                {SPOT_TYPES.map((t) => <Chip key={t.id} on={(prefs.spotTypes ?? []).includes(t.id)} onClick={() => set({ spotTypes: toggle<SpotType>(prefs.spotTypes ?? [], t.id) })}>{t.label}</Chip>)}
+              </div>
+              <div className="mt-3">
+                <Seg<DetourId> label="How far off the road" value={prefs.detour ?? 'short'} onChange={(v) => set({ detour: v })} options={DETOURS.map((d) => ({ id: d.id, label: d.label, hint: `${d.hint} · straight line` }))} />
+              </div>
+            </div>
+          </>
         )}
 
         <div>
@@ -124,6 +180,17 @@ export function PrefsForm({ prefs, onChange, onGenerate, onReset, busy }: { pref
       </Section>
 
       <Section n={2} title="How far and how long?" summary={sum.when} open={!!open[2]} onToggle={() => toggleSec(2)}>
+        {prefs.destMode === 'specific' ? (
+          <div>
+            <Label hint="worked out from your route">Ride distance</Label>
+            <p className="rounded-xl border border-dashed border-white/15 bg-night px-3.5 py-2.5 text-sm text-white/85">
+              {routeDist
+                ? <>{routeDist.estimate ? '≈' : ''}<strong className="text-white">{routeDist.km} km</strong> {prefs.tripType === 'round' ? 'there and back' : 'one way'} · ~{Math.floor(routeDist.minutes / 60)}h {String(routeDist.minutes % 60).padStart(2, '0')}m engine time, no traffic{routeDist.estimate ? ' · part estimated' : ' · road distance'} <span className="text-white/50">(changes as you add stops)</span></>
+                : 'Set a recognised start and destination to see the distance.'}
+            </p>
+            <p className="mt-1.5 text-xs text-white/50">With a destination, the route sets the distance; the planner may add a few scenic stops on the way.</p>
+          </div>
+        ) : (
         <div>
           <Label hint={prefs.tripType === 'round' || prefs.destMode === 'loop' ? 'total distance, out and back' : 'one-way distance'}>Ride distance</Label>
           <div className="flex flex-wrap gap-2">
@@ -135,6 +202,7 @@ export function PrefsForm({ prefs, onChange, onGenerate, onReset, busy }: { pref
             </label>
           )}
         </div>
+        )}
         <div>
           <Label>Ride duration</Label>
           <div className="flex flex-wrap gap-2">

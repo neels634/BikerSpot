@@ -31,7 +31,16 @@ export interface RidePrefs {
   group: GroupMode
   breakfast: boolean // set by refinement ("include good breakfast stops")
   must: InterestId[] // set by refinement ("add a waterfall stop"): visit a place with each trait if one fits
+  /** Specific destination only: places the rider wants to ride through, in this order (place names, at most 5). */
+  via: string[]
+  /** How far off the route a suggested "spot along the way" may be. */
+  detour: DetourId
+  /** Kinds of places suggested along the way. */
+  spotTypes: SpotType[]
 }
+
+export type DetourId = 'road' | 'short' | 'worth' | 'far'
+export type SpotType = 'viewpoint' | 'water' | 'fort' | 'hill' | 'nature' | 'town' | 'heritage'
 
 export type PointKind = 'start' | 'waypoint' | 'destination' | 'end'
 export type ServiceKind = 'fuel' | 'food'
@@ -44,6 +53,8 @@ export interface PlanPoint {
   optional: boolean
   dwellMin: number
   why: string[] // human-readable reasons this place was chosen (interest matches)
+  /** A stop the rider typed in themselves ("Stops on the way"); kept in their order. */
+  mine?: boolean
 }
 
 export interface Plan {
@@ -113,7 +124,7 @@ export interface PlanSummary {
   longestFuelGapKm: number
 }
 
-export type PlannerErrorCode = 'unresolved-start' | 'unresolved-destination' | 'no-route' | 'unavailable' | 'rate-limited'
+export type PlannerErrorCode = 'unresolved-start' | 'unresolved-destination' | 'unresolved-stop' | 'no-route' | 'unavailable' | 'rate-limited'
 
 export type GenerateResult =
   | { ok: true; plans: Plan[]; notes: string[] }
