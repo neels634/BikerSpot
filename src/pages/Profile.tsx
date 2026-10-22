@@ -79,7 +79,7 @@ export default function ProfilePage({ publicView = false }: { publicView?: boole
   return (
     <div className="space-y-4">
       {publicView && (
-        <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-night-2 p-3 text-sm text-white/80"><Eye size={15} /> Public view — this is what other riders see ({s.profile.visibility}). <Link to="/profile" className="ml-auto font-semibold text-accent-2 hover:underline">Back to edit</Link></div>
+        <div className="flex items-center gap-2 rounded-xl border border-line bg-surface p-3 text-sm text-ink/80"><Eye size={15} /> Public view — this is what other riders see ({s.profile.visibility}). <Link to="/profile" className="ml-auto font-semibold text-accent-2 hover:underline">Back to edit</Link></div>
       )}
       <Scene slot="hero-sunset" tone="sunset" milestone shade="none" className="h-72 rounded-2xl sm:h-64">
         <div className="absolute inset-0 -z-10 bg-gradient-to-r from-black/70 via-black/30 to-transparent" />
@@ -249,7 +249,7 @@ function Overview({ go, onLog, onEdit, publicView }: { go: (t: TabId) => void; o
             <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
               {mods.map((m) => (
                 <div key={m} className="overflow-hidden rounded-lg border border-line bg-surface text-center">
-                  <div className="grid h-14 place-items-center bg-night text-accent-2"><Wrench size={20} /></div>
+                  <div className="grid h-14 place-items-center bg-surface-2 text-accent-2"><Wrench size={20} /></div>
                   <div className="truncate px-1 py-1.5 text-[11px] font-semibold">{m}</div>
                 </div>
               ))}
@@ -810,7 +810,7 @@ export function RiderProfile() {
       )}
       <RiderRides rides={rides} name={rider.displayName} />
       {showcase && <RiderShowcase s={showcase} />}
-      <h2 className="mb-3 font-display text-2xl font-bold text-white">Posts</h2>
+      <h2 className="mb-3 font-display text-2xl font-bold text-ink">Posts</h2>
       <FeedList feed={feed} empty={<EmptyFeed title="No posts yet" hint={`${rider.displayName} hasn’t posted anything you can see.`} />} />
     </div>
   )
@@ -839,7 +839,7 @@ function RiderShowcase({ s }: { s: Showcase }) {
     <div className="mb-6 space-y-5">
       {s.garage.length > 0 && (
         <section>
-          <h2 className="mb-3 font-display text-2xl font-bold text-white">Garage</h2>
+          <h2 className="mb-3 font-display text-2xl font-bold text-ink">Garage</h2>
           <div className="grid gap-3 sm:grid-cols-2">
             {s.garage.map((g) => {
               const b = bikeById(g.bikeId)
@@ -859,7 +859,7 @@ function RiderShowcase({ s }: { s: Showcase }) {
       )}
       {s.highlights.length > 0 && (
         <section>
-          <h2 className="mb-3 font-display text-2xl font-bold text-white">Ride highlights</h2>
+          <h2 className="mb-3 font-display text-2xl font-bold text-ink">Ride highlights</h2>
           <div className="grid gap-3 sm:grid-cols-3">
             {(['best', 'worst', 'dream'] as const).map((k) => {
               const h = s.highlights.find((x) => x.kind === k)
@@ -877,7 +877,7 @@ function RiderShowcase({ s }: { s: Showcase }) {
       )}
       {s.photos.length > 0 && (
         <section>
-          <h2 className="mb-3 font-display text-2xl font-bold text-white">Photos</h2>
+          <h2 className="mb-3 font-display text-2xl font-bold text-ink">Photos</h2>
           <PhotoGrid photos={s.photos} />
         </section>
       )}
@@ -891,7 +891,7 @@ function RiderRides({ rides, name }: { rides: Ride[] | null; name: string }) {
   const km = Math.round(done.reduce((a, r) => a + r.km, 0))
   return (
     <section className="mb-6">
-      <h2 className="mb-3 font-display text-2xl font-bold text-white">Rides <span className="text-base font-semibold text-white/60">· {done.length} ride{done.length === 1 ? '' : 's'} · {km.toLocaleString('en-IN')} km</span></h2>
+      <h2 className="mb-3 font-display text-2xl font-bold text-ink">Rides <span className="text-base font-semibold text-mute">· {done.length} ride{done.length === 1 ? '' : 's'} · {km.toLocaleString('en-IN')} km</span></h2>
       {rides.length === 0 ? (
         <p className="card p-4 text-sm text-mute">{name} hasn’t shared any rides with you.</p>
       ) : (

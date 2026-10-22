@@ -11,7 +11,7 @@ import { resolvePlace } from '../geo.ts'
 import { MAX_MEET_RIDERS, STAY_MIN, explain, meetupText, planMeetup, replan, spotName, type MeetEvent, type MeetInput, type MeetRider, type Proposal, type SpotOption } from '../meetup.ts'
 import { defaultPrefs } from '../store.ts'
 import type { Experience, InterestId, RidePrefs } from '../types.ts'
-import { Chip, Label, ProtoBadge, darkInput } from './kit.tsx'
+import { Chip, Label, ProtoBadge } from './kit.tsx'
 import { MeetupMap, RIDER_COLORS } from './MeetupMap.tsx'
 import { PostModal } from './PostModal.tsx'
 
@@ -98,32 +98,32 @@ export function Meetup({ onPlanFromSpot }: { onPlanFromSpot: (patch: Partial<Rid
 
   return (
     <div className="space-y-4">
-      <form className="space-y-4 rounded-2xl border border-white/10 bg-night-2 p-4 text-white sm:p-5" onSubmit={(e) => { e.preventDefault(); void find() }} aria-label="Meetup setup">
+      <form className="space-y-4 rounded-2xl border border-line bg-surface p-4 text-ink sm:p-5" onSubmit={(e) => { e.preventDefault(); void find() }} aria-label="Meetup setup">
         <div>
           <h2 className="flex items-center gap-2 text-lg font-extrabold"><Users2 size={18} className="text-accent-2" /> Meet in the middle</h2>
-          <p className="mt-1 text-sm text-white/65">Riding with friends from different cities? Add everyone’s start and bike. BikerSpot picks a fair meetup spot, times each rider’s departure so you all arrive together, and re-plans if something changes.</p>
+          <p className="mt-1 text-sm text-mute">Riding with friends from different cities? Add everyone’s start and bike. BikerSpot picks a fair meetup spot, times each rider’s departure so you all arrive together, and re-plans if something changes.</p>
         </div>
 
         <div className="space-y-2.5">
           <Label hint={`up to ${MAX_MEET_RIDERS} riders · the first rider is the group lead`}>Riders</Label>
           {riders.map((r, i) => (
-            <div key={r.id} className="grid gap-2 rounded-xl border border-white/10 bg-night p-3 sm:grid-cols-[1.2fr_1.4fr_1.2fr_1.2fr_auto]">
+            <div key={r.id} className="grid gap-2 rounded-xl border border-line bg-surface-2 p-3 sm:grid-cols-[1.2fr_1.4fr_1.2fr_1.2fr_auto]">
               <label className="flex items-center gap-2"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-extrabold text-white" style={{ background: RIDER_COLORS[i % RIDER_COLORS.length] }}>{r.name.trim().charAt(0).toUpperCase() || '?'}</span>
-                <input className={darkInput} value={r.name} onChange={(e) => patchRider(r.id, { name: e.target.value })} aria-label={`Rider ${i + 1} name`} maxLength={20} placeholder="Name" /></label>
-              <input className={darkInput} list="meet-places" value={r.startText} onChange={(e) => patchRider(r.id, { startText: e.target.value })} aria-label={`${r.name || 'Rider'} starting from`} placeholder="Starts from…" autoComplete="off" />
-              <select className={darkInput} value={r.bikeClass} onChange={(e) => patchRider(r.id, { bikeClass: e.target.value as MeetRider['bikeClass'] })} aria-label={`${r.name || 'Rider'} motorcycle`}>
+                <input className="input" value={r.name} onChange={(e) => patchRider(r.id, { name: e.target.value })} aria-label={`Rider ${i + 1} name`} maxLength={20} placeholder="Name" /></label>
+              <input className="input" list="meet-places" value={r.startText} onChange={(e) => patchRider(r.id, { startText: e.target.value })} aria-label={`${r.name || 'Rider'} starting from`} placeholder="Starts from…" autoComplete="off" />
+              <select className="input" value={r.bikeClass} onChange={(e) => patchRider(r.id, { bikeClass: e.target.value as MeetRider['bikeClass'] })} aria-label={`${r.name || 'Rider'} motorcycle`}>
                 {BIKE_CLASSES.map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}
               </select>
-              <select className={darkInput} value={r.experience} onChange={(e) => patchRider(r.id, { experience: e.target.value as Experience })} aria-label={`${r.name || 'Rider'} experience`}>
+              <select className="input" value={r.experience} onChange={(e) => patchRider(r.id, { experience: e.target.value as Experience })} aria-label={`${r.name || 'Rider'} experience`}>
                 {EXPERIENCE.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
               </select>
-              <button type="button" className="grid h-10 w-10 place-items-center rounded-lg text-white/50 hover:bg-white/10 hover:text-white disabled:opacity-25" disabled={riders.length <= 2} aria-label={`Remove ${r.name || 'rider'}`} onClick={() => setRiders(riders.filter((x) => x.id !== r.id))}><X size={16} /></button>
+              <button type="button" className="grid h-10 w-10 place-items-center rounded-lg text-mute hover:bg-line hover:text-ink disabled:opacity-25" disabled={riders.length <= 2} aria-label={`Remove ${r.name || 'rider'}`} onClick={() => setRiders(riders.filter((x) => x.id !== r.id))}><X size={16} /></button>
             </div>
           ))}
           <datalist id="meet-places">{destinations.map((d) => <option key={d.id} value={d.name} />)}</datalist>
           <div className="flex flex-wrap items-center gap-3">
-            <button type="button" className="btn !border !border-white/10 !bg-night !text-white hover:!bg-white/5" disabled={riders.length >= MAX_MEET_RIDERS} onClick={() => setRiders([...riders, { id: uid(), name: `Rider ${riders.length + 1}`, startText: '', bikeClass: 'adventure', experience: 'intermediate' }])}><Plus size={15} /> Add rider</button>
-            {unknown.length > 0 && <p className="flex items-center gap-1.5 text-xs text-white/65"><TriangleAlert size={13} className="text-warn" /> {unknown.map((u) => u.name || 'A rider').join(', ')}: start isn’t in the prototype’s place list yet.</p>}
+            <button type="button" className="btn btn-ghost" disabled={riders.length >= MAX_MEET_RIDERS} onClick={() => setRiders([...riders, { id: uid(), name: `Rider ${riders.length + 1}`, startText: '', bikeClass: 'adventure', experience: 'intermediate' }])}><Plus size={15} /> Add rider</button>
+            {unknown.length > 0 && <p className="flex items-center gap-1.5 text-xs text-mute"><TriangleAlert size={13} className="text-warn" /> {unknown.map((u) => u.name || 'A rider').join(', ')}: start isn’t in the prototype’s place list yet.</p>}
           </div>
         </div>
 
@@ -134,13 +134,13 @@ export function Meetup({ onPlanFromSpot }: { onPlanFromSpot: (patch: Partial<Rid
           </div>
           <div>
             <Label>Everyone arrives at</Label>
-            <input type="time" className={`${darkInput} !w-36`} value={meetTime} onChange={(e) => e.target.value && setMeetTime(e.target.value)} aria-label="Meeting time" />
+            <input type="time" className="input !w-36" value={meetTime} onChange={(e) => e.target.value && setMeetTime(e.target.value)} aria-label="Meeting time" />
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
           <button className="btn btn-primary !h-12 !px-7 !text-[15px] shadow-lg shadow-accent/20" disabled={status === 'loading'}><Sparkles size={17} /> {status === 'loading' ? 'Finding a fair spot…' : 'Find our meetup spot'}</button>
-          <p className="text-xs text-white/55">Rule-based prototype · fairness across rider times, bike range and experience</p>
+          <p className="text-xs text-mute">Rule-based prototype · fairness across rider times, bike range and experience</p>
         </div>
       </form>
 

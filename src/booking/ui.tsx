@@ -28,7 +28,7 @@ export const useDepartureLeft = (dep: Departure | undefined) => (dep ? seatsLeft
 /** Mock-payment notice: tours and bookings are real, money is not. */
 export function PaymentBanner() {
   return (
-    <div className="flex items-start gap-2 rounded-xl border border-white/10 bg-night-2 px-3.5 py-2.5 text-xs text-white/70">
+    <div className="flex items-start gap-2 rounded-xl border border-line bg-surface px-3.5 py-2.5 text-xs text-ink/70">
       <FlaskConical size={14} className="mt-0.5 shrink-0 text-accent-2" /> {PAYMENT_NOTE}
     </div>
   )
@@ -63,7 +63,7 @@ export function BookNav() {
   return (
     <nav aria-label="Book Rides sections" className="flex gap-1.5">
       {tabs.map((t) => (
-        <NavLink key={t.to} to={t.to} end={t.end} className={({ isActive }) => `rounded-full px-4 py-1.5 text-sm font-semibold transition-colors ${isActive ? 'bg-accent text-white' : 'bg-night-2 text-white/75 hover:bg-white/10'}`}>
+        <NavLink key={t.to} to={t.to} end={t.end} className={({ isActive }) => `rounded-full px-4 py-1.5 text-sm font-semibold transition-colors ${isActive ? 'bg-accent text-white' : 'bg-surface text-ink/75 hover:bg-line'}`}>
           {t.label}
         </NavLink>
       ))}
@@ -71,16 +71,16 @@ export function BookNav() {
   )
 }
 
-/** Dark page header + light content panel, matching the Bikes / Profile layout. */
+/** Book Rides page: section tabs, header and content panel (theme tokens, so it follows light/dark mode). */
 export function BookPage({ title, sub, back, right, children }: { title: string; sub?: string; back?: { to: string; label: string }; right?: ReactNode; children: ReactNode }) {
   return (
     <div className="space-y-4">
       <BookNav />
-      <div className="flex flex-wrap items-end justify-between gap-3 text-white">
+      <div className="flex flex-wrap items-end justify-between gap-3 text-ink">
         <div>
-          {back && <Link to={back.to} className="mb-1 inline-block text-xs text-white/60 hover:text-white">← {back.label}</Link>}
+          {back && <Link to={back.to} className="mb-1 inline-block text-xs text-mute hover:text-ink">← {back.label}</Link>}
           <h1 className="text-3xl font-extrabold leading-tight tracking-tight">{title}</h1>
-          {sub && <p className="mt-1 text-sm text-white/70">{sub}</p>}
+          {sub && <p className="mt-1 text-sm text-ink/70">{sub}</p>}
         </div>
         {right}
       </div>
