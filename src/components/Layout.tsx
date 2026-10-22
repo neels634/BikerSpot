@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { Bell, ChevronDown, Home, ImageIcon, Loader2, LogOut, PenSquare, Search, Settings, Sparkles, Ticket, User, Users } from 'lucide-react'
 import { Avatar, Modal, Toast } from './ui'
@@ -7,6 +7,9 @@ import { useStore } from '../store'
 import { Composer } from './Composer'
 import { signOut, useAuth } from '../backend/auth'
 import { useUnreadCount } from '../notifications/store'
+import { Capacitor } from '@capacitor/core'
+
+const Landing = lazy(() => import('../landing/Landing'))
 import { useResolvedTheme } from '../theme'
 
 const nav = [
@@ -43,7 +46,11 @@ export function ProtectedLayout() {
   const [compose, setCompose] = useState(false)
   const theme = useResolvedTheme()
   if (!ready) return <div className="grid min-h-full place-items-center bg-bg" role="status" aria-label="Loading"><Loader2 size={28} className="animate-spin text-accent" /></div>
-  if (!session) return <Navigate to="/login" replace state={{ from: loc.pathname }} />
+  if (!session) {
+    // On the website, signed-out visitors to "/" see the landing page; the Android/iOS app goes straight to sign-in.
+    if (loc.pathname === '/' && !Capacitor.isNativePlatform()) return <Suspense fallback={<div className="min-h-full bg-[#ff6831]" />}><Landing /></Suspense>
+    return <Navigate to="/login" replace state={{ from: loc.pathname }} />
+  }
   // New riders create their profile first (once; they can skip it).
   if (!onboarded) return <Navigate to="/welcome" replace />
   // The chrome follows the rider's theme setting on every route (light unless dark mode is on).

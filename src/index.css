@@ -1,14 +1,17 @@
 @import "tailwindcss";
 
+@font-face { font-family: "Unbounded"; src: url("/fonts/unbounded-800-latin.woff2") format("woff2"); font-weight: 800; font-display: swap; }
+
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-script: "Kaushan Script", "Brush Script MT", cursive;
+  --font-poster: "Unbounded", "Inter", sans-serif; /* BikerSpot's poster face: place names and the Home title only */
   --color-bg: #f6f3ee;
   --color-surface: #ffffff;
   --color-surface-2: #f5f1ea;
   --color-line: #e8e1d7;
   --color-ink: #1d1b19;
-  --color-mute: #74706a;
+  --color-mute: #6b6761;
   --color-accent: #b2814f;
   --color-accent-2: #d9a566;
   --color-good: #2f9e6b;
@@ -33,6 +36,10 @@
   --color-info-ink: #1c5f8f;
   --color-violet-soft: #eadff6;
   --color-violet-ink: #6b3fa0;
+  /* Milestone yellow (the painted cap of a highway stone): full strength on small marks only, tints for areas. */
+  --color-stone: #ffd400;
+  --color-stone-soft: #fff6c7;
+  --color-stone-ink: #5a4700;
 }
 
 /* Dark mode: set by src/theme.ts (and the inline script in index.html, so there is no light flash).
@@ -66,6 +73,9 @@
   --color-info-ink: #8cc1f2;
   --color-violet-soft: #2a2040;
   --color-violet-ink: #d4a8f2;
+  --color-stone: #ffd400;
+  --color-stone-soft: #3a3312;
+  --color-stone-ink: #ffe680;
 }
 
 html, body, #root { height: 100%; }
