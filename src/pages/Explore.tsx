@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Bookmark, Clock, ImageIcon, Info, MapPin, Mountain, Play, Plus, Route as RouteIcon, Share2, Star, Trophy } from 'lucide-react'
-import { RouteMap } from '../components/RouteMap'
+import { PlannerMapView } from '../planner/ui/PlannerMapView'
+import { pointsFor } from '../planner/points'
 import { Avatar, Empty, Field, Modal, VerificationTag, fmtHours } from '../components/ui'
 import { collections, destById, routeById, routes } from '../data/destinations'
 import { bikes } from '../data/bikes'
@@ -40,7 +41,7 @@ export function RouteDetail() {
     <div>
       <Link to="/explore" className="mb-3 inline-block text-sm text-mute hover:text-ink">← Back to AI Ride Planner</Link>
       <div className="card mb-5 overflow-hidden">
-        <div className="relative h-60 sm:h-80"><RouteMap focus={route} /></div>
+        <div className="relative h-60 sm:h-80"><PlannerMapView points={pointsFor([route.from, ...route.via, route.to])} services={[]} /></div>
         <div className="p-5">
           <div className="mb-2 flex flex-wrap gap-1.5">{route.categories.map((c) => <span key={c} className="tag bg-surface-2 text-mute">{c}</span>)}</div>
           <h1 className="font-display text-4xl font-extrabold leading-none">{route.name}</h1>

@@ -143,6 +143,9 @@ body {
 .bs-marker[data-scenic="true"] .bs-dot { outline: 2px dashed #d9a566; outline-offset: 2px; }
 .bs-marker[data-active="true"] .bs-dot { box-shadow: 0 0 0 6px rgb(165 106 47 / .35); }
 .bs-marker .bs-name { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 6px; padding: 1px 6px; font-size: 12px; font-weight: 700; color: var(--color-ink); background: color-mix(in srgb, var(--color-surface) 88%, transparent); box-shadow: 0 1px 3px rgb(0 0 0 / .2); }
+div.bs-marker { cursor: default; }
+.bs-marker[data-kind="ghost"] .bs-dot { background: #fff; color: #8a8479; border: 2px dashed #8a8479; box-shadow: none; }
+.bs-marker .bs-sub { display: block; font-size: 10.5px; font-weight: 600; color: var(--color-accent-ink); }
 .bs-marker .bs-svc { display: flex; gap: 2px; }
 .bs-marker .bs-svc i { display: grid; place-items: center; width: 15px; height: 15px; border-radius: 4px; border: 1.5px solid #fff; color: #fff; font-size: 9px; font-style: normal; font-weight: 800; background: #2f6fb2; }
 .bs-marker .bs-svc i[data-svc="food"] { background: #c9751b; }

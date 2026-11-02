@@ -12,7 +12,8 @@ import { MAX_MEET_RIDERS, STAY_MIN, explain, meetupText, planMeetup, replan, spo
 import { defaultPrefs } from '../store.ts'
 import type { Experience, InterestId, RidePrefs } from '../types.ts'
 import { Chip, Label, ProtoBadge } from './kit.tsx'
-import { MeetupMap, RIDER_COLORS } from './MeetupMap.tsx'
+import { RIDER_COLORS } from './MeetupMap.tsx'
+import { MeetupMapView } from './MeetupMapView.tsx'
 import { PostModal } from './PostModal.tsx'
 
 const WANTS: InterestId[] = ['scenic', 'cafe', 'waterfall', 'curvy', 'mountain', 'lake', 'history', 'sunset', 'photo', 'coastal']
@@ -222,7 +223,7 @@ export function Meetup({ onPlanFromSpot }: { onPlanFromSpot: (patch: Partial<Rid
 
             <div className="grid grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-2">
               <div className="card h-[360px] overflow-hidden sm:h-[440px] xl:sticky xl:top-20 xl:h-[520px] xl:self-start">
-                <MeetupMap option={shown} ghost={preview ? option : null} />
+                <MeetupMapView option={shown} ghost={preview ? option : null} />
               </div>
               <div className="space-y-3">
                 {shown.legs.map((l, i) => (

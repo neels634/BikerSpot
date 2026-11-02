@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Backpack, Bike, CalendarDays, Check, ChevronDown, Clock, Fuel, Heart, Info, MapPin, Mountain, Route as RouteIcon, ShieldAlert, Star, Sun, Users, X } from 'lucide-react'
-import { RouteMap } from '../../components/RouteMap'
+import { PlannerMapView } from '../../planner/ui/PlannerMapView'
+import { pointsFor } from '../../planner/points'
 import { Avatar, Hero } from '../../components/ui'
 import { destById } from '../../data/destinations'
-import type { Route } from '../../data/types'
 import { daysUntil, experienceLabel, quote } from '../service.ts'
 import { useAllRides, useBookingStore } from '../store.ts'
 import { BookPage, Loading, RideCard, StopChain, daysAway, durationLabel, fmtDay, fmtShort, hueFor, inr, useDepartureLeft, useOrganizer, VerifiedBadge } from '../ui.tsx'
@@ -38,10 +38,7 @@ function Detail({ ride, all }: { ride: Ride; all: Ride[] }) {
   const upcoming = ride.departures.filter((d) => daysUntil(d.date, now) >= 1).sort((a, b) => a.date.localeCompare(b.date))
   const similar = all.filter((r) => r.id !== ride.id && r.status === 'active' && (r.categories.some((c) => ride.categories.includes(c)) || r.destination === ride.destination)).slice(0, 3)
   const known = ride.stops.filter((s) => s.destId)
-  const mapRoute: Route | null = known.length >= 2 && known.every((s) => destById(s.destId!)) ? {
-    id: ride.id, name: ride.title, from: known[0].destId!, to: known[known.length - 1].destId!, via: known.slice(1, -1).map((s) => s.destId!), km: ride.km, hours: 0,
-    categories: [], difficulty: ride.difficulty, road: 'State road', tags: [], description: '', highlights: [], bestSeason: '', source: 'Schematic',
-  } : null
+  const mapStops = known.length >= 2 && known.every((s) => destById(s.destId!)) ? known.map((s) => s.destId!) : null
   const diffTone = ride.difficulty === 'Easy' ? 'bg-good-soft text-good-ink' : ride.difficulty === 'Moderate' ? 'bg-warn-soft text-warn-ink' : 'bg-bad-soft text-bad'
   const images = ride.images.length ? ride.images : [undefined]
 
@@ -72,12 +69,12 @@ function Detail({ ride, all }: { ride: Ride; all: Ride[] }) {
 
           <Card title="Route">
             <StopChain stops={ride.stops} />
-            {mapRoute ? (
-              <div className="mt-4 h-60 overflow-hidden rounded-xl border border-line"><RouteMap focus={mapRoute} showDestinations={false} /></div>
+            {mapStops ? (
+              <div className="mt-4 h-60 overflow-hidden rounded-xl border border-line"><PlannerMapView points={pointsFor(mapStops, ride.id)} services={[]} /></div>
             ) : (
               <p className="mt-3 text-xs text-mute">A map isn’t shown for this ride: its stops are outside the Maharashtra dataset the prototype map covers.</p>
             )}
-            <p className="mt-2 flex items-start gap-1.5 text-[11px] text-mute"><Info size={12} className="mt-0.5 shrink-0" /> Schematic overview of the stops, not to scale and not suitable for navigation. The organizer shares the actual route before departure.</p>
+            <p className="mt-2 flex items-start gap-1.5 text-[11px] text-mute"><Info size={12} className="mt-0.5 shrink-0" /> Overview of the stops, not for navigation; the map’s legend says which lines follow the road. The organizer shares the actual route before departure.</p>
           </Card>
 
           <Card title="About this ride">
